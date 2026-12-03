@@ -168,13 +168,13 @@ data class SpriteSheetInfo(
 )
 
 enum class ArtStyleMode(val label: String, val tag: String) {
-    OBSIDIAN_CRYSTAL("黑曜晶环", "默认"),
+    OBSIDIAN_CRYSTAL("大黑", "默认"),
     RADIANT_WHITE("映白", "昼光白瓷"),
-    SOCIALIST_REALISM("社会主义现实主义", "暖石朱金"),
-    SWISS_INTERNATIONAL("瑞士国际主义平面风格", "直角网格"),
-    GENTLE_EYECARE("淡淡护眼", "竹纸柔墨"),
-    HUB_STYLE("P 站暗黑橙", "纯黑琥珀"),
-    CONSTRUCTIVISM("构成主义", "几何红楔"),
+    SOCIALIST_REALISM("红方", "朱砂方石"),
+    SWISS_INTERNATIONAL("Schweizerische", "直角网格"),
+    GENTLE_EYECARE("淡淡", "竹纸柔墨"),
+    HUB_STYLE("POPN PUP", "纯黑琥珀"),
+    CONSTRUCTIVISM("黑方", "炭黑直角"),
     MUTED_ASH("抑灰", "暗房消色"),
     REFLECTION("反思", "深渊银镜")
 }

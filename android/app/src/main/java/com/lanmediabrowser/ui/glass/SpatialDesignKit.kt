@@ -347,11 +347,20 @@ fun ArtStyleSwatchCard(
                 topLeft = Offset(size.width * 0.16f, size.height * 0.20f),
                 size = Size(size.width * 0.68f, size.height * 0.60f)
             )
-            drawCircle(
-                color = previewSpec.watchFull,
-                radius = size.minDimension * 0.18f,
-                center = Offset(size.width * 0.68f, size.height * 0.64f)
-            )
+            if (previewSpec.cornerScale <= 0.05f) {
+                val sq = size.minDimension * 0.32f
+                drawRect(
+                    color = previewSpec.watchFull,
+                    topLeft = Offset(size.width * 0.52f, size.height * 0.48f),
+                    size = Size(sq, sq)
+                )
+            } else {
+                drawCircle(
+                    color = previewSpec.watchFull,
+                    radius = size.minDimension * 0.18f,
+                    center = Offset(size.width * 0.68f, size.height * 0.64f)
+                )
+            }
         }
 
         Column(modifier = Modifier.weight(1f)) {

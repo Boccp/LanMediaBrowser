@@ -930,38 +930,38 @@
       <div class="section-eyebrow">Art Direction Modes</div>
       <h2 class="section-title">九款美术风格 · 设置内实时切换</h2>
       <p class="section-desc">
-        默认采用薄透高光泽「黑曜晶环」液态玻璃；同时在「视图与外观」面板内置八款性格鲜明的平面与色彩体系，联动背景图式、圆角曲率、字体族与状态栏深浅图标。
+        默认采用薄透高光泽「大黑」液态玻璃；同时在「视图与外观」面板内置八款性格鲜明的平面与色彩体系，联动背景漫反射、圆角曲率、字体族与状态栏深浅图标。
       </p>
 
       <div class="art-showcase-grid">
         <div class="style-grid" role="group" aria-label="选择美术风格预览">
           <button type="button" class="style-chip" data-style="obsidian" aria-pressed="true">
             <span class="style-swatches"><i style="background:#06070a"></i><i style="background:#11151f"></i><i style="background:#ff3b5c"></i></span>
-            <span class="style-name">黑曜晶环 · 默认</span>
+            <span class="style-name">大黑 · 默认</span>
           </button>
           <button type="button" class="style-chip" data-style="radiant" aria-pressed="false">
             <span class="style-swatches"><i style="background:#f4f6fa"></i><i style="background:#ffffff"></i><i style="background:#e11d48"></i></span>
             <span class="style-name">映白</span>
           </button>
           <button type="button" class="style-chip" data-style="socialist" aria-pressed="false">
-            <span class="style-swatches"><i style="background:#f2eae0"></i><i style="background:#b7872e"></i><i style="background:#a81c1c"></i></span>
-            <span class="style-name">社会主义现实主义</span>
+            <span class="style-swatches"><i style="background:#f3efea"></i><i style="background:#faf8f5"></i><i style="background:#b81d18"></i></span>
+            <span class="style-name">红方</span>
           </button>
           <button type="button" class="style-chip" data-style="swiss" aria-pressed="false">
             <span class="style-swatches"><i style="background:#f0f0ec"></i><i style="background:#0d0d0d"></i><i style="background:#e62e25"></i></span>
-            <span class="style-name">瑞士国际主义</span>
+            <span class="style-name">Schweizerische</span>
           </button>
           <button type="button" class="style-chip" data-style="eyecare" aria-pressed="false">
             <span class="style-swatches"><i style="background:#e5e2d5"></i><i style="background:#282d27"></i><i style="background:#3e6b50"></i></span>
-            <span class="style-name">淡淡护眼</span>
+            <span class="style-name">淡淡</span>
           </button>
           <button type="button" class="style-chip" data-style="hub" aria-pressed="false">
             <span class="style-swatches"><i style="background:#000000"></i><i style="background:#1a1a1a"></i><i style="background:#ff9900"></i></span>
-            <span class="style-name">P 站暗黑橙</span>
+            <span class="style-name">POPN PUP</span>
           </button>
           <button type="button" class="style-chip" data-style="constructivism" aria-pressed="false">
             <span class="style-swatches"><i style="background:#131210"></i><i style="background:#efe9dc"></i><i style="background:#d9251d"></i></span>
-            <span class="style-name">构成主义</span>
+            <span class="style-name">黑方</span>
           </button>
           <button type="button" class="style-chip" data-style="ash" aria-pressed="false">
             <span class="style-swatches"><i style="background:#1b1d20"></i><i style="background:#26292e"></i><i style="background:#8a99ad"></i></span>
@@ -1144,11 +1144,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test</pre>
           desc: '日间高透白瓷画廊 · 深墨排版与浅色状态栏自适应', meta: '圆角 95% · 日间高对比'
         },
         socialist: {
-          bg: 'repeating-conic-gradient(from -15deg at 12% 0%, rgba(183,135,46,0.09) 0deg 6deg, transparent 6deg 14deg), #f2eae0',
-          fg: '#221612', cardBg: '#fbf6ee', border: '#b7872e',
-          barBg: '#f6efe4', accent: '#a81c1c', activeBg: '#a81c1c', activeFg: '#fbf6ee',
-          radius: '6px', pillRadius: '6px', font: '"Songti SC", "SimSun", Georgia, serif',
-          desc: '暖阳宣纸底 · 朱红与黄铜双线边框、纪念碑衬线标题', meta: '微倒角 32% · Serif'
+          bg: 'radial-gradient(circle at 84% 12%, rgba(184,29,24,0.10), transparent 54%), linear-gradient(180deg, #faf8f5 0%, #efeae3 100%)',
+          fg: '#1a1413', cardBg: '#faf8f5', border: 'rgba(184,29,24,0.28)',
+          barBg: 'rgba(250,248,245,0.9)', accent: '#b81d18', activeBg: '#b81d18', activeFg: '#faf8f5',
+          radius: '0px', pillRadius: '0px', font: 'inherit',
+          desc: '温润建筑洞石漫反射 · 零圆角矿物朱砂方构与深炭墨字', meta: '直角 0dp · 朱砂方石'
         },
         swiss: {
           bg: 'linear-gradient(to right, rgba(13,13,13,0.07) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(to bottom, rgba(13,13,13,0.07) 1px, transparent 1px) 0 0 / 28px 28px, #f0f0ec',
@@ -1162,21 +1162,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test</pre>
           fg: '#282d27', cardBg: '#eceae0', border: 'rgba(40,45,39,0.2)',
           barBg: '#efede4', accent: '#3e6b50', activeBg: '#3e6b50', activeFg: '#f5f4ee',
           radius: '16px', pillRadius: '999px', font: 'inherit',
-          desc: '低蓝光暖调竹纸 · 松烟墨字色与青瓷绿柔和强调', meta: '圆角 90% · 低眩光'
+          desc: '低蓝光暖调竹纸 · 松烟墨字色与青瓷绿柔和强调', meta: '圆角 90% · 淡淡低眩光'
         },
         hub: {
           bg: '#000000',
           fg: '#f5f5f5', cardBg: '#121212', border: '#2b2b2b',
           barBg: '#0d0d0d', accent: '#ff9900', activeBg: '#ff9900', activeFg: '#000000',
           radius: '7px', pillRadius: '6px', font: 'Inter, "Arial Black", system-ui, sans-serif',
-          desc: '纯黑舞台底色 · 高饱和亮橙实心胶囊配纯黑粗体字', meta: '紧凑圆角 42% · 黑橙撞色'
+          desc: '纯黑舞台底色 · 高饱和亮橙实心胶囊配纯黑粗体字', meta: '紧凑圆角 · POPN PUP'
         },
         constructivism: {
-          bg: 'linear-gradient(128deg, rgba(217,37,29,0.28) 0%, rgba(217,37,29,0.28) 26%, transparent 26.3%), #131210',
-          fg: '#f3efe4', cardBg: '#1c1a17', border: '#efe9dc',
-          barBg: '#181613', accent: '#d9251d', activeBg: '#d9251d', activeFg: '#f3efe4',
+          bg: 'radial-gradient(circle at 82% 12%, rgba(217,37,29,0.12), transparent 52%), #131210',
+          fg: '#efe9dc', cardBg: '#1c1a17', border: 'rgba(239,233,220,0.34)',
+          barBg: '#181613', accent: '#d9251d', activeBg: '#d9251d', activeFg: '#f6f2ea',
           radius: '0px', pillRadius: '0px', font: '"JetBrains Mono", Consolas, monospace',
-          desc: '李西茨基斜切红楔构成 · 炭黑羊皮纸高反差与等宽工程字体', meta: '直角 0dp · Monospace'
+          desc: '暗碳正交建筑基准 · 羊皮纸高反差与等宽工程字体', meta: '直角 0dp · 黑方'
         },
         ash: {
           bg: '#1b1d20',

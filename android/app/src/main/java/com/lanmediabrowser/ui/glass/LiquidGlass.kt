@@ -35,7 +35,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -57,10 +56,8 @@ import com.lanmediabrowser.data.model.ArtStyleMode
 import com.lanmediabrowser.ui.theme.LocalArtTheme
 import com.lanmediabrowser.ui.theme.artThemeFor
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
-import kotlin.math.sin
 
 @Stable
 class LiquidBackdropState(
@@ -255,7 +252,11 @@ fun LiquidGlassSurface(
         }
     }
 
-    val effectiveShadow = if (activeArt.mode == ArtStyleMode.SWISS_INTERNATIONAL || activeArt.mode == ArtStyleMode.CONSTRUCTIVISM) 0.dp else shadowElevation
+    val effectiveShadow = if (
+        activeArt.mode == ArtStyleMode.SWISS_INTERNATIONAL ||
+        activeArt.mode == ArtStyleMode.CONSTRUCTIVISM ||
+        activeArt.mode == ArtStyleMode.SOCIALIST_REALISM
+    ) 0.dp else shadowElevation
 
     Box(
         contentAlignment = contentAlignment,
@@ -479,27 +480,36 @@ fun Ios26SpatialBackground(modifier: Modifier = Modifier) {
             }
 
             ArtStyleMode.SOCIALIST_REALISM -> {
-                // Dignified classical morning sun-rays + double vermilion/brass architectural framing hairlines
-                val sunOrigin = Offset(w * 0.5f, h * 0.08f)
-                for (i in -4..4) {
-                    val rad = Math.toRadians((90.0 + i * 16.0))
-                    val end = Offset(
-                        sunOrigin.x + (cos(rad) * h * 1.2).toFloat(),
-                        sunOrigin.y + (sin(rad) * h * 1.2).toFloat()
-                    )
-                    drawLine(
-                        color = Color(0x12B7872E),
-                        start = sunOrigin,
-                        end = end,
-                        strokeWidth = 18.dp.toPx()
-                    )
-                }
-                val m = 8.dp.toPx()
+                // 红方：克制温润的建筑洞石漫反射 + 极淡矿物朱砂方构晕染（零舞台化放射线，自然契合液态玻璃边缘折射）
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x66FFFFFF), Color.Transparent),
+                        center = Offset(w * 0.18f, h * 0.05f),
+                        radius = w * 0.95f
+                    ),
+                    center = Offset(w * 0.18f, h * 0.05f),
+                    radius = w * 0.95f
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x14B81D18), Color(0x05B81D18), Color.Transparent),
+                        center = Offset(w * 0.84f, h * 0.10f),
+                        radius = w * 0.72f
+                    ),
+                    center = Offset(w * 0.84f, h * 0.10f),
+                    radius = w * 0.72f
+                )
+                val sqSize = w * 0.28f
                 drawRect(
-                    color = Color(0x2EA81C1C),
-                    topLeft = Offset(m, m),
-                    size = Size((w - m * 2).coerceAtLeast(1f), (h - m * 2).coerceAtLeast(1f)),
-                    style = Stroke(width = 1.dp.toPx())
+                    color = Color(0x09B81D18),
+                    topLeft = Offset(w - sqSize - 16.dp.toPx(), 18.dp.toPx()),
+                    size = Size(sqSize, sqSize)
+                )
+                drawLine(
+                    color = Color(0x14B81D18),
+                    start = Offset(0f, h * 0.14f),
+                    end = Offset(w, h * 0.14f),
+                    strokeWidth = 0.6.dp.toPx()
                 )
             }
 
@@ -544,25 +554,33 @@ fun Ios26SpatialBackground(modifier: Modifier = Modifier) {
             }
 
             ArtStyleMode.CONSTRUCTIVISM -> {
-                // El Lissitzky "Red Wedge" & Rodchenko dynamic diagonal structural drafting axes
-                val wedge = Path().apply {
-                    moveTo(w * 1.05f, h * 0.12f)
-                    lineTo(w * 0.42f, h * 0.34f)
-                    lineTo(w * 0.88f, h * 0.44f)
-                    close()
-                }
-                drawPath(wedge, Color(0x22D9251D))
-                drawLine(
-                    color = Color(0x1AEFE9DC),
-                    start = Offset(0f, h * 0.48f),
-                    end = Offset(w, h * 0.18f),
-                    strokeWidth = 1.2.dp.toPx()
+                // 黑方：克制的暗碳正交建筑基准线与低透朱红方印（与「红方」形成深浅对称）
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x14D9251D), Color.Transparent),
+                        center = Offset(w * 0.82f, h * 0.10f),
+                        radius = w * 0.70f
+                    ),
+                    center = Offset(w * 0.82f, h * 0.10f),
+                    radius = w * 0.70f
+                )
+                val sqSize = w * 0.26f
+                drawRect(
+                    color = Color(0x12D9251D),
+                    topLeft = Offset(w - sqSize - 16.dp.toPx(), 18.dp.toPx()),
+                    size = Size(sqSize, sqSize)
                 )
                 drawLine(
-                    color = Color(0x26D9251D),
-                    start = Offset(w * 0.12f, 0f),
+                    color = Color(0x16EFE9DC),
+                    start = Offset(0f, h * 0.14f),
+                    end = Offset(w, h * 0.14f),
+                    strokeWidth = 0.6.dp.toPx()
+                )
+                drawLine(
+                    color = Color(0x12EFE9DC),
+                    start = Offset(w * 0.72f, 0f),
                     end = Offset(w * 0.72f, h),
-                    strokeWidth = 0.9.dp.toPx()
+                    strokeWidth = 0.6.dp.toPx()
                 )
             }
 

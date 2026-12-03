@@ -194,6 +194,13 @@ class CoreLogicTest {
             }
         }
 
+        assertEquals("大黑", ArtStyleMode.OBSIDIAN_CRYSTAL.label)
+        assertEquals("红方", ArtStyleMode.SOCIALIST_REALISM.label)
+        assertEquals("Schweizerische", ArtStyleMode.SWISS_INTERNATIONAL.label)
+        assertEquals("淡淡", ArtStyleMode.GENTLE_EYECARE.label)
+        assertEquals("POPN PUP", ArtStyleMode.HUB_STYLE.label)
+        assertEquals("黑方", ArtStyleMode.CONSTRUCTIVISM.label)
+        assertEquals(0f, artThemeFor(ArtStyleMode.SOCIALIST_REALISM).cornerScale, 0.001f)
         assertEquals(0f, artThemeFor(ArtStyleMode.SWISS_INTERNATIONAL).cornerScale, 0.001f)
         assertEquals(0f, artThemeFor(ArtStyleMode.CONSTRUCTIVISM).cornerScale, 0.001f)
         assertTrue(artThemeFor(ArtStyleMode.HUB_STYLE).onAccentPrimary.luminance() < 0.01f)

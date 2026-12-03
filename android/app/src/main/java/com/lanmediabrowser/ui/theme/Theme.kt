@@ -50,7 +50,7 @@ data class ArtThemeSpec(
 )
 
 fun artThemeFor(mode: ArtStyleMode): ArtThemeSpec = when (mode) {
-    // 0. 默认：黑曜晶环（100% 保留超薄高光泽液态玻璃 + 纯黑曜底 + 单点绯红）
+    // 0. 默认：大黑（100% 保留超薄高光泽液态玻璃 + 纯黑曜底 + 单点绯红）
     ArtStyleMode.OBSIDIAN_CRYSTAL -> ArtThemeSpec(
         mode = mode,
         isLight = false,
@@ -104,34 +104,34 @@ fun artThemeFor(mode: ArtStyleMode): ArtThemeSpec = when (mode) {
         fontFamily = FontFamily.Default
     )
 
-    // 2. 社会主义现实主义：暖石宣纸 + 庄重朱砂赤金双线章法 + 衬线碑刻体
+    // 2. 红方：温润洞石白底 + 矿物朱砂直角方构 + 克制深炭墨字
     ArtStyleMode.SOCIALIST_REALISM -> ArtThemeSpec(
         mode = mode,
         isLight = true,
-        canvasBg = Color(0xFFF2EAE0),
-        cardBg = Color(0xFFFAF5EC),
-        elevatedBg = Color(0xFFE8DDD0),
-        sheetBg = Color(0xF8F7F0E4),
-        textPrimary = Color(0xFF221714),
-        textSecondary = Color(0xFF57423B),
-        textMuted = Color(0xFF876E64),
-        chromeFg = Color(0xFF8E1818),
-        accentPrimary = Color(0xFFA81C1C),
-        onAccentPrimary = Color(0xFFFDF8F0),
-        accentSecondary = Color(0xFFB7872E),
-        watchFull = Color(0xFFB91C1C),
-        watchBase = Color(0xFFE2D6C5),
-        watchDotDim = Color(0xFFA38B73),
-        watchDotBright = Color(0xFFFFF7D6),
-        glassTint = Color(0xFFFAF2E6),
-        glassDefaultAlpha = 0.68f,
-        rimColor = Color(0xFFA81C1C),
-        cornerScale = 0.25f,
-        borderWeightScale = 1.35f,
-        fontFamily = FontFamily.Serif
+        canvasBg = Color(0xFFF3EFEA),
+        cardBg = Color(0xFFFAF8F5),
+        elevatedBg = Color(0xFFE9E2DA),
+        sheetBg = Color(0xF8F6F2ED),
+        textPrimary = Color(0xFF1A1413),
+        textSecondary = Color(0xFF524745),
+        textMuted = Color(0xFF857774),
+        chromeFg = Color(0xFF1F1716),
+        accentPrimary = Color(0xFFB81D18),
+        onAccentPrimary = Color(0xFFFAF8F5),
+        accentSecondary = Color(0xFF8F1612),
+        watchFull = Color(0xFFC4201B),
+        watchBase = Color(0xFFE3DBD2),
+        watchDotDim = Color(0xFF9C8D86),
+        watchDotBright = Color(0xFFFFFFFF),
+        glassTint = Color(0xFFF8F4EF),
+        glassDefaultAlpha = 0.66f,
+        rimColor = Color(0xFFB81D18),
+        cornerScale = 0.0f,
+        borderWeightScale = 1.20f,
+        fontFamily = FontFamily.Default
     )
 
-    // 3. 瑞士国际主义平面风格：米勒-布罗克曼模数网格 + 0dp 纯直角 + 瑞士信号红
+    // 3. Schweizerische：米勒-布罗克曼模数网格 + 0dp 纯直角 + 瑞士信号红
     ArtStyleMode.SWISS_INTERNATIONAL -> ArtThemeSpec(
         mode = mode,
         isLight = true,
@@ -158,7 +158,7 @@ fun artThemeFor(mode: ArtStyleMode): ArtThemeSpec = when (mode) {
         fontFamily = FontFamily.SansSerif
     )
 
-    // 4. 淡淡护眼：低蓝光暖竹宣纸 + 松烟柔墨 + 青瓷绿选中态
+    // 4. 淡淡：低蓝光暖竹宣纸 + 松烟柔墨 + 青瓷绿选中态
     ArtStyleMode.GENTLE_EYECARE -> ArtThemeSpec(
         mode = mode,
         isLight = true,
@@ -185,7 +185,7 @@ fun artThemeFor(mode: ArtStyleMode): ArtThemeSpec = when (mode) {
         fontFamily = FontFamily.Default
     )
 
-    // 5. P 站暗黑橙：纯黑 #000000 舞台 + 标志性 #FF9900 琥珀橙实心黑字徽章
+    // 5. POPN PUP：纯黑 #000000 舞台 + 标志性 #FF9900 琥珀橙实心黑字胶囊
     ArtStyleMode.HUB_STYLE -> ArtThemeSpec(
         mode = mode,
         isLight = false,
@@ -212,7 +212,7 @@ fun artThemeFor(mode: ArtStyleMode): ArtThemeSpec = when (mode) {
         fontFamily = FontFamily.SansSerif
     )
 
-    // 6. 构成主义：李西茨基红楔与罗德琴科斜向几何结构 + 0dp 锐角 + 碳黑羊皮纸碰撞
+    // 6. 黑方：炭黑直角方构 + 羊皮纸浅字 + 克制正红几何基准
     ArtStyleMode.CONSTRUCTIVISM -> ArtThemeSpec(
         mode = mode,
         isLight = false,
