@@ -1,4 +1,4 @@
-# LanMediaBrowser v1.4.0 性能基线与声学实测报告
+# 风风影影 V1.0（LanMediaBrowser）性能基线与声学实测报告
 
 测试环境：Windows 10/11（系统缓存盘 NVMe SSD + 媒体存储盘 6TB 7200RPM 企业级机械盘）+ `LanMediaServer.exe --bench` 自动化基准套件 + 三星 120Hz Android 客户端 Release 包。
 

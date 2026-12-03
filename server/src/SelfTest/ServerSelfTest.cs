@@ -104,7 +104,7 @@ namespace LanMediaServer.SelfTest
 
                         // Test Ping
                         string pingJson = HttpGetString(baseUrl + "/api/ping");
-                        Assert(pingJson.Contains("\"ok\":true") && pingJson.Contains("\"1.4.0\"") && pingJson.Contains("\"versionCode\":140"), "/api/ping v1.4.0 + versionCode ok");
+                        Assert(pingJson.Contains("\"ok\":true") && pingJson.Contains("\"1.0\"") && pingJson.Contains("\"versionCode\":200"), "/api/ping V1.0 + versionCode ok");
 
                         // Test Quick Paths Add
                         string qpRes = HttpPostJson(baseUrl + "/api/quick-paths",

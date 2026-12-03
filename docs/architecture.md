@@ -1,4 +1,4 @@
-# LanMediaBrowser v1.4.0 架构设计说明书
+# 风风影影 V1.0（LanMediaBrowser）架构设计说明书
 
 ## 1. 总体双端协同架构
 

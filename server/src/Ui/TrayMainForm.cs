@@ -35,7 +35,7 @@ namespace LanMediaServer.Ui
         public TrayMainForm(int httpPort, bool startMinimized)
         {
             _httpPort = httpPort;
-            Text = "LanMediaBrowser 电脑伴侣端 v1.4.0 — 声学静默与超高速媒体站";
+            Text = "风风影影 V1.0 · 电脑伴侣端";
             Size = new Size(820, 540);
             MinimumSize = new Size(780, 500);
             StartPosition = FormStartPosition.CenterScreen;
@@ -240,7 +240,7 @@ namespace LanMediaServer.Ui
 
             _trayIcon = new NotifyIcon();
             _trayIcon.Icon = _appIcon;
-            _trayIcon.Text = "LanMediaBrowser 电脑服务端 (端口 " + _httpPort + ")";
+            _trayIcon.Text = "风风影影 V1.0 电脑伴侣端 (端口 " + _httpPort + ")";
             _trayIcon.ContextMenuStrip = menu;
             _trayIcon.Visible = true;
             _trayIcon.DoubleClick += delegate { ShowFromTray(); };
@@ -261,7 +261,7 @@ namespace LanMediaServer.Ui
                 e.Cancel = true;
                 Hide();
                 ShowInTaskbar = false;
-                _trayIcon.ShowBalloonTip(1500, "LanMediaBrowser 已最小化到托盘", "手机同 Wi-Fi 可随时自动连接访问视频与图片。", ToolTipIcon.Info);
+                _trayIcon.ShowBalloonTip(1500, "风风影影 V1.0 已最小化到托盘", "手机同 Wi-Fi 可随时自动连接访问视频与图片。", ToolTipIcon.Info);
                 return;
             }
             if (_trayIcon != null) _trayIcon.Visible = false;
@@ -408,17 +408,22 @@ namespace LanMediaServer.Ui
 
         private static Icon BuildDynamicIcon()
         {
+            try
+            {
+                Icon assoc = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (assoc != null) return assoc;
+            }
+            catch { }
             using (Bitmap bmp = new Bitmap(32, 32))
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (LinearGradientBrush br = new LinearGradientBrush(new Rectangle(0, 0, 32, 32),
-                    Color.FromArgb(14, 165, 233), Color.FromArgb(37, 99, 235), 45f))
+                g.Clear(Color.FromArgb(6, 7, 10));
+                using (Pen p = new Pen(Color.FromArgb(220, 248, 250, 252), 1.8f))
                 {
-                    g.FillEllipse(br, 1, 1, 30, 30);
+                    g.DrawEllipse(p, 5, 9, 13, 13);
+                    g.DrawEllipse(p, 14, 9, 13, 13);
                 }
-                Point[] playTri = new Point[] { new Point(12, 9), new Point(12, 23), new Point(24, 16) };
-                g.FillPolygon(Brushes.White, playTri);
                 return Icon.FromHandle(bmp.GetHicon());
             }
         }

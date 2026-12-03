@@ -121,7 +121,7 @@ namespace LanMediaServer.Net
 
             string html = "<!DOCTYPE html><html lang='zh-CN'><head><meta charset='utf-8'/>" +
                 "<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'/>" +
-                "<title>云影素材库 v1.4.0 - 三星局域网超清媒体站</title>" +
+                "<title>风风影影 V1.0 · 三星局域网超清媒体站</title>" +
                 "<style>" +
                 "*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}" +
                 "body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,sans-serif;" +
@@ -144,11 +144,11 @@ namespace LanMediaServer.Net
                 ".sub{margin-top:12px;text-align:center;font-size:12px;color:#94A3B8;}" +
                 ".meta{margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,.10);font-size:12px;color:#94A3B8;display:flex;justify-content:space-between;}" +
                 "</style></head><body>" +
-                "<div class='card'><div class='badge'>● 云影素材库 · v1.4.0 已就绪</div>" +
+                "<div class='card'><div class='badge'>● 风风影影 V1.0 · 已就绪</div>" +
                 "<h1>电脑媒体站：" + HtmlEncode(Environment.MachineName) + "</h1>" +
                 "<p>内置机械盘声学静音护盘引擎、超薄高光折射液态玻璃、悬浮窗深度联动与拖拽线性加速滚动，支持应用内一键覆盖升级。</p>" +
                 (hasApk
-                    ? ("<a class='btn' href='/download/apk'>首次或覆盖安装 v1.4.0 (" + apkSize + ")</a><div class='sub'>已安装客户端可在手机 App 内直接一键升级</div>")
+                    ? ("<a class='btn' href='/download/apk'>首次或覆盖安装 风风影影 V1.0 (" + apkSize + ")</a><div class='sub'>已安装客户端可在手机 App 内直接一键升级</div>")
                     : "<div style='color:#E2E8F0;font-size:14px;'>正在等待 APK 构建产物就绪...</div>") +
                 "<div class='meta'><span>Server ID: " + AppConfig.Current.ServerId + "</span><span>端口: " + _boundPort + "</span></div></div></body></html>";
 
@@ -177,8 +177,8 @@ namespace LanMediaServer.Net
             resp["serverId"] = AppConfig.Current.ServerId;
             resp["hostName"] = Environment.MachineName;
             resp["httpPort"] = _boundPort;
-            resp["version"] = "1.4.0";
-            resp["versionCode"] = 140;
+            resp["version"] = "1.0";
+            resp["versionCode"] = 200;
             resp["apkBytes"] = apkBytes;
             resp["ffmpegReady"] = !string.IsNullOrEmpty(AppConfig.ResolveFfmpegPath());
             resp["hasApk"] = apkBytes > 0;

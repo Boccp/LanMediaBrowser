@@ -12,6 +12,7 @@ if (-not (Test-Path $csc)) { throw "csc.exe not found at $csc" }
 
 $wpfDir = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF'
 $outExe = Join-Path $outDir 'LanMediaServer.exe'
+$appIco = Join-Path $PSScriptRoot 'app.ico'
 $srcFiles = Get-ChildItem -Path (Join-Path $PSScriptRoot 'src') -Recurse -Filter '*.cs' | ForEach-Object { $_.FullName }
 
 $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -20,7 +21,10 @@ $cscArgs = @(
     '/codepage:65001',
     '/optimize+',
     '/target:winexe',
-    "/out:$outExe",
+    "/out:$outExe"
+)
+if (Test-Path $appIco) { $cscArgs += "/win32icon:$appIco" }
+$cscArgs += @(
     '/r:System.dll',
     '/r:System.Core.dll',
     '/r:System.Drawing.dll',

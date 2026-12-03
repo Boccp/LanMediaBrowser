@@ -355,7 +355,7 @@ fun HomePathsScreen(vm: MainViewModel) {
                     ) {
                         Column {
                             Text(
-                                text = "云影素材库",
+                                text = "风风影影 V1.0",
                                 color = TextPrimary,
                                 style = GlassTextStyle.copy(letterSpacing = 0.4.sp),
                                 fontSize = 17.5.sp,

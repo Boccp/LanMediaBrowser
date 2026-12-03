@@ -4,9 +4,9 @@
 
 <br />
 
-<img src="docs/assets/logo.svg" alt="LanMediaBrowser Logo" width="76" height="76" />
+<img src="docs/assets/logo.png" alt="风风影影 Logo" width="96" height="96" />
 
-# LanMediaBrowser · 云影素材库
+# 风风影影 V1.0 · LanMediaBrowser
 
 **面向三星 120Hz AMOLED 打造的零配置局域网电脑原画视频 / 图片流媒体浏览器**  
 *超薄镜面折射液态玻璃 · 5 维高区分度空间视图 · 机械盘声学静音护盘 · 原生级零损流播*
@@ -38,7 +38,7 @@
 4. **浏览与手势割裂**：无视视频真实横竖比例（如 `21:9` 宽银幕被挤压）、安卓全面屏侧滑返回与播放器快进手势频繁打架；
 5. **虚假观看进度**：点开片尾看 5 秒即被标记为「99% 已看完」，无法表达跳看留白。
 
-**LanMediaBrowser（云影素材库）** 以 **「`120 KB` 零依赖 Windows 单文件伴侣端 + `2.47 MB` R8 编译优化原生 Android 客户端」** 彻底重塑这一体验：零账号配置、零敏感权限申请、对原素材目录 **100% 只读零污染**，带来媲美本机相册的 120Hz 丝滑流媒体质感。
+**风风影影 V1.0（LanMediaBrowser）** 以 **「`148 KB` 零依赖 Windows 单文件伴侣端 + `2.5 MB` R8 编译优化原生 Android 客户端」** 彻底重塑这一体验：零账号配置、零敏感权限申请、对原素材目录 **100% 只读零污染**，带来媲美本机相册的 120Hz 丝滑流媒体质感。
 
 ---
 
@@ -120,7 +120,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -ServerOnly -Ben
 ```text
 LanMediaBrowser/
 ├── build.ps1                  # 双端一键自动化构建、单元测试与签名脚本
-├── version.txt                # 当前语义化版本号 (1.4.0)
+├── version.txt                # 当前版本号 (1.0)
 ├── LICENSE                    # MIT 开源许可证
 ├── server/                    # Windows 零依赖单文件伴侣服务端 (C# / .NET 4.x)
 │   └── src/
