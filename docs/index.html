@@ -4,25 +4,27 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="dark" />
-  <title>风风影影 V1.0 · 120Hz 局域网原画流媒体浏览器</title>
-  <meta name="description" content="风风影影 V1.0：面向三星 120Hz AMOLED 的局域网电脑原画视频与图片流式浏览器，内置薄透折射液态玻璃、5 种空间视图、9 款美术风格与机械盘 0dB 静音护盘。" />
-  <meta property="og:title" content="风风影影 V1.0 · LanMediaBrowser" />
-  <meta property="og:description" content="零依赖 Windows 电脑端 + 原生 Android 客户端 · 9 款美术风格 · 机械盘待机静默" />
-  <meta property="og:image" content="https://boccp.github.io/LanMediaBrowser/assets/hero-banner.jpg" />
+  <title>风风影影 · LanMediaBrowser</title>
+  <meta name="description" content="风风影影 (LanMediaBrowser)：局域网电脑原画视频与图片流式浏览器，包含 Windows 单文件电脑端与 Android 客户端。" />
+  <meta property="og:title" content="风风影影 · LanMediaBrowser" />
+  <meta property="og:description" content="局域网电脑原画视频与图片流式浏览器（Windows 电脑端 + Android 客户端）" />
   <meta property="og:type" content="website" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <style>
     :root {
-      --bg-obsidian: #06070a;
-      --bg-surface: #0b0d13;
-      --bg-elevated: #11151f;
-      --text-primary: #f8fafc;
-      --text-secondary: rgba(241, 245, 249, 0.74);
-      --text-muted: rgba(226, 232, 240, 0.48);
-      --watch-ruby: #ff3b5c;
-      --rim-subtle: rgba(255, 255, 255, 0.12);
-      --rim-bright: rgba(255, 255, 255, 0.58);
-      --max-w: 1120px;
+      --bg: #08090c;
+      --surface: #0f1117;
+      --surface-alt: #151821;
+      --fg: #f1f5f9;
+      --fg-sub: #94a3b8;
+      --fg-muted: #64748b;
+      --accent: #ff3b5c;
+      --line: rgba(255, 255, 255, 0.11);
+      --line-strong: rgba(255, 255, 255, 0.28);
+      --btn-primary-bg: #f1f5f9;
+      --btn-primary-fg: #08090c;
+      --btn-primary-hover: #dbe3ee;
+      --max-w: 980px;
     }
 
     *, *::before, *::after {
@@ -35,9 +37,9 @@
     }
 
     html {
-      background: var(--bg-obsidian);
-      color: var(--text-primary);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
       scroll-behavior: smooth;
@@ -52,10 +54,7 @@
     body {
       margin: 0;
       min-height: 100dvh;
-      background:
-        radial-gradient(circle at 22% 4%, rgba(248, 250, 252, 0.065), transparent 46%),
-        radial-gradient(circle at 82% 68%, rgba(226, 232, 240, 0.035), transparent 44%),
-        var(--bg-obsidian);
+      background: var(--bg);
       overflow-x: clip;
     }
 
@@ -64,289 +63,215 @@
       text-decoration: none;
     }
 
-    .top-nav-wrap {
-      position: sticky;
-      top: 12px;
-      z-index: 40;
-      padding: 0 16px;
-      margin-top: 12px;
-    }
-
-    .top-nav {
+    .wrap {
       max-width: var(--max-w);
       margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    header.topbar {
+      border-bottom: 1px solid var(--line);
+      background: rgba(8, 9, 12, 0.84);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .topbar-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 10px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      padding: 10px 18px;
-      border-radius: 999px;
-      background: rgba(8, 10, 15, 0.64);
-      -webkit-backdrop-filter: blur(10px) saturate(145%);
-      backdrop-filter: blur(10px) saturate(145%);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow:
-        0 12px 36px rgba(0, 0, 0, 0.42),
-        inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      gap: 16px;
     }
 
     .brand {
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      font-weight: 650;
-      font-size: 0.96rem;
-      letter-spacing: 0.01em;
+      font-weight: 600;
+      font-size: 0.95rem;
       user-select: none;
     }
 
     .brand img {
-      width: 28px;
-      height: 28px;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
       display: block;
     }
 
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 6px;
+    .brand-ver {
+      color: var(--fg-muted);
+      font-size: 0.8rem;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
     }
 
-    .nav-pill {
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .nav-link {
       display: inline-flex;
       align-items: center;
-      min-height: 40px;
-      padding: 0 13px;
-      border-radius: 999px;
+      min-height: 38px;
+      padding: 0 11px;
+      border-radius: 8px;
       font-size: 0.85rem;
-      color: var(--text-secondary);
+      color: var(--fg-sub);
       user-select: none;
     }
 
     @media (hover: hover) and (pointer: fine) {
-      .nav-pill:hover {
-        color: var(--text-primary);
-        background: rgba(255, 255, 255, 0.07);
+      .nav-link:hover {
+        color: var(--fg);
+        background: var(--surface);
+      }
+      .btn-primary:hover {
+        background: var(--btn-primary-hover);
+      }
+      .btn-secondary:hover, .style-chip:hover, .copy-btn:hover {
+        border-color: var(--line-strong);
       }
     }
 
-    .nav-pill-gh {
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      color: var(--text-primary);
-      font-weight: 550;
+    .btn:focus-visible, .nav-link:focus-visible, [role="tab"]:focus-visible, .style-chip:focus-visible, .copy-btn:focus-visible {
+      outline: 2px solid var(--fg);
+      outline-offset: 2px;
     }
 
-    .container {
-      max-width: var(--max-w);
-      margin: 0 auto;
-      padding: 0 20px;
+    @media (prefers-reduced-motion: no-preference) {
+      .btn, .style-chip, .copy-btn {
+        transition: transform 0.12s ease;
+      }
+      .btn:active, .style-chip:active, .copy-btn:active {
+        transform: scale(0.98);
+      }
     }
 
-    .hero {
-      padding: 44px 0 36px;
-      text-align: center;
-    }
-
-    .version-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
-      font-size: 0.8rem;
-      color: var(--text-secondary);
-      font-variant-numeric: tabular-nums;
-      margin-bottom: 20px;
-    }
-
-    .ruby-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--watch-ruby);
-      box-shadow: 0 0 10px var(--watch-ruby);
+    /* Intro */
+    .intro {
+      padding: 44px 0 32px;
+      border-bottom: 1px solid var(--line);
     }
 
     h1 {
-      margin: 0 auto 16px;
-      max-width: 820px;
-      font-size: clamp(2rem, 4.8vw, 3.55rem);
-      line-height: 1.12;
-      letter-spacing: -0.03em;
-      font-weight: 720;
-      background: linear-gradient(180deg, #ffffff 18%, rgba(226, 232, 240, 0.76) 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
+      margin: 0 0 10px;
+      font-size: clamp(1.75rem, 3.4vw, 2.35rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      font-weight: 680;
     }
 
-    .hero-sub {
-      margin: 0 auto 28px;
-      max-width: 680px;
-      font-size: clamp(0.96rem, 1.8vw, 1.12rem);
-      color: var(--text-secondary);
+    .lead {
+      margin: 0 0 24px;
+      max-width: 640px;
+      color: var(--fg-sub);
+      font-size: 0.98rem;
     }
 
-    .cta-row {
+    .actions {
       display: flex;
       flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-      margin-bottom: 36px;
+      gap: 10px;
+      margin-bottom: 28px;
     }
 
     .btn {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      gap: 9px;
-      min-height: 46px;
-      padding: 0 20px;
-      border-radius: 14px;
-      font-size: 0.92rem;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 16px;
+      border-radius: 9px;
+      font-size: 0.88rem;
       font-weight: 600;
-      user-select: none;
       cursor: pointer;
-    }
-
-    .btn:focus-visible, .nav-pill:focus-visible, [role="tab"]:focus-visible, .copy-btn:focus-visible, .style-chip:focus-visible {
-      outline: 2px solid #ffffff;
-      outline-offset: 2px;
+      user-select: none;
     }
 
     .btn-primary {
-      background: #f8fafc;
-      color: #06080d;
-      border: 1px solid #ffffff;
-      box-shadow: 0 10px 30px rgba(255, 255, 255, 0.1);
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-fg);
+      border: 1px solid var(--btn-primary-bg);
     }
 
-    .btn-glass {
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text-primary);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36);
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-      .btn-primary:hover {
-        background: #e2e8f0;
-      }
-      .btn-glass:hover {
-        background: rgba(255, 255, 255, 0.11);
-        border-color: rgba(255, 255, 255, 0.4);
-      }
-      .style-chip:hover {
-        border-color: rgba(255, 255, 255, 0.38);
-      }
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      .btn, .style-chip {
-        transition: transform 0.15s ease;
-      }
-      .btn:active, .style-chip:active {
-        transform: scale(0.97);
-      }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--line);
     }
 
     .btn-meta {
       font-size: 0.76rem;
-      font-weight: 500;
-      opacity: 0.68;
+      font-weight: 400;
+      opacity: 0.72;
       font-variant-numeric: tabular-nums;
     }
 
-    .hero-stage {
-      position: relative;
-      border-radius: 26px;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: #050609;
-      box-shadow:
-        0 30px 80px rgba(0, 0, 0, 0.75),
-        inset 0 1px 0 rgba(255, 255, 255, 0.45);
-    }
-
-    .hero-stage img {
-      display: block;
-      width: 100%;
-      height: auto;
-      aspect-ratio: 16 / 9;
-      object-fit: cover;
-    }
-
-    .metrics-grid {
+    .stat-strip {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-      margin: 28px 0 60px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
     }
 
-    .obsidian-card {
-      position: relative;
-      border-radius: 20px;
-      padding: 20px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(11, 13, 19, 0.92) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    .stat-cell {
+      background: var(--surface);
+      padding: 14px 16px;
     }
 
-    .metric-val {
-      font-size: 1.85rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
+    .stat-val {
+      font-size: 1.25rem;
+      font-weight: 650;
       font-variant-numeric: tabular-nums;
-      color: var(--text-primary);
+      color: var(--fg);
     }
 
-    .metric-unit {
-      font-size: 0.95rem;
-      color: var(--text-secondary);
-      margin-left: 3px;
+    .stat-label {
+      margin-top: 2px;
+      font-size: 0.78rem;
+      color: var(--fg-muted);
     }
 
-    .metric-label {
-      margin-top: 4px;
-      font-size: 0.84rem;
-      color: var(--text-muted);
-    }
-
+    /* Sections */
     .section {
       padding: 36px 0;
+      border-bottom: 1px solid var(--line);
     }
 
-    .section-eyebrow {
-      font-size: 0.76rem;
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      color: var(--text-muted);
-      margin-bottom: 8px;
+    h2 {
+      margin: 0 0 8px;
+      font-size: 1.22rem;
+      font-weight: 640;
+      letter-spacing: -0.01em;
     }
 
-    .section-title {
-      margin: 0 0 12px;
-      font-size: clamp(1.45rem, 3vw, 2.15rem);
-      letter-spacing: -0.02em;
+    .section-note {
+      margin: 0 0 18px;
+      color: var(--fg-sub);
+      font-size: 0.9rem;
+      max-width: 660px;
     }
 
-    .section-desc {
-      margin: 0 0 26px;
-      max-width: 680px;
-      color: var(--text-secondary);
-      font-size: 0.96rem;
-    }
-
+    /* Accessible Tabs */
     .tablist-scroller {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       overflow-x: auto;
-      padding-bottom: 6px;
+      padding-bottom: 4px;
       scrollbar-width: none;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
     .tablist-scroller::-webkit-scrollbar {
       display: none;
@@ -356,29 +281,29 @@
       position: relative;
       flex: none;
       appearance: none;
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--text-secondary);
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      border-radius: 999px;
-      min-height: 44px;
-      padding: 0 18px;
+      background: var(--surface);
+      color: var(--fg-sub);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      min-height: 40px;
+      padding: 0 14px;
       font: inherit;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       cursor: pointer;
       user-select: none;
     }
 
     [role="tab"][aria-selected="true"] {
-      color: #ffffff;
-      background: rgba(255, 255, 255, 0.13);
-      border-color: rgba(255, 255, 255, 0.56);
+      color: var(--fg);
+      border-color: var(--line-strong);
+      background: var(--surface-alt);
     }
 
     [role="tab"][aria-selected="true"]::after {
       content: "";
       position: absolute;
-      inset: auto 18px 5px;
-      border-block-end: 2px solid var(--watch-ruby);
+      inset: auto 10px 0;
+      border-block-end: 2px solid var(--accent);
     }
 
     .panels-stack {
@@ -389,58 +314,46 @@
       grid-area: 1 / 1;
     }
 
-    .sim-panel-inner {
+    .panel-box {
       display: grid;
-      grid-template-columns: 1.05fr 0.95fr;
-      gap: 24px;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
       align-items: center;
-      padding: 26px;
-      border-radius: 24px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(9, 11, 16, 0.95) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
     }
 
-    @media (max-width: 780px) {
-      .sim-panel-inner, .art-showcase-grid {
-        grid-template-columns: 1fr !important;
-        padding: 18px;
-      }
-      .nav-hide-sm {
-        display: none;
-      }
-    }
-
-    .phone-frame {
-      position: relative;
-      border-radius: 22px;
-      padding: 14px;
-      background: #050609;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      min-height: 270px;
+    .phone-mock {
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      min-height: 236px;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
 
-    .phone-glass-bar {
+    .mock-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 7px 12px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--line);
       font-size: 0.74rem;
-      color: var(--text-secondary);
+      color: var(--fg-sub);
       font-variant-numeric: tabular-nums;
     }
 
     .sim-tile {
       position: relative;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #171c28 0%, #0d1017 100%);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px solid var(--line);
       overflow: hidden;
     }
 
@@ -450,8 +363,8 @@
       right: 6px;
       bottom: 5px;
       height: 3px;
-      border-radius: 99px;
-      background: rgba(255, 255, 255, 0.14);
+      border-radius: 2px;
+      background: var(--line);
       overflow: hidden;
     }
 
@@ -459,88 +372,72 @@
       position: absolute;
       top: 0;
       bottom: 0;
-      background: var(--watch-ruby);
-      border-radius: 99px;
-    }
-
-    .glyph-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 12px;
-      height: 12px;
-      border-radius: 3.5px;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      flex: none;
-    }
-
-    .glyph-badge > i {
-      width: 4px;
-      height: 4px;
-      border-radius: 50%;
-      background: #ffffff;
-      display: block;
+      background: var(--accent);
     }
 
     .matrix-grid {
       display: grid;
       grid-template-columns: repeat(8, 1fr);
-      gap: 5px;
-      padding: 6px 2px;
+      gap: 4px;
+      padding: 4px 0;
     }
 
     .matrix-cell {
       aspect-ratio: 1;
-      border-radius: 6px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 5px;
+      border: 1px solid var(--line);
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
     .matrix-cell > span {
-      width: 5px;
-      height: 5px;
+      width: 4px;
+      height: 4px;
       border-radius: 50%;
     }
 
-    /* 9 Art Style Modes Live Studio */
-    .art-showcase-grid {
+    .panel-text h3 {
+      margin: 0 0 8px;
+      font-size: 1.02rem;
+      font-weight: 620;
+    }
+
+    .panel-text p {
+      margin: 0;
+      color: var(--fg-sub);
+      font-size: 0.88rem;
+    }
+
+    /* 9 Art Modes */
+    .art-layout {
       display: grid;
-      grid-template-columns: 0.96fr 1.04fr;
-      gap: 24px;
-      align-items: stretch;
-      padding: 24px;
-      border-radius: 24px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(9, 11, 16, 0.95) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 20px;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
     }
 
     .style-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 9px;
+      gap: 8px;
       align-content: start;
     }
 
-    @media (max-width: 520px) {
-      .style-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
     .style-chip {
-      position: relative;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
       gap: 6px;
-      min-height: 68px;
-      padding: 10px 12px;
-      border-radius: 14px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--text-primary);
+      min-height: 62px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--fg);
       font: inherit;
       text-align: left;
       cursor: pointer;
@@ -548,378 +445,352 @@
     }
 
     .style-chip[aria-pressed="true"] {
-      border-color: #ffffff;
-      background: rgba(255, 255, 255, 0.12);
-      box-shadow: inset 0 -2px 0 var(--watch-ruby);
+      border-color: var(--fg);
+      background: var(--surface-alt);
     }
 
     .style-swatches {
       display: inline-flex;
-      align-items: center;
-      gap: 5px;
+      gap: 4px;
     }
 
     .style-swatches > i {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
       border: 1px solid rgba(128, 128, 128, 0.45);
       display: inline-block;
     }
 
     .style-name {
-      font-size: 0.84rem;
-      font-weight: 620;
-      line-height: 1.25;
+      font-size: 0.82rem;
+      font-weight: 600;
+      line-height: 1.2;
     }
 
-    .art-preview-stage {
-      position: relative;
-      border-radius: 20px;
-      padding: 18px;
-      min-height: 295px;
+    .art-stage {
+      border-radius: 10px;
+      padding: 16px;
+      min-height: 256px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 12px;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      gap: 10px;
+      border: 1px solid var(--line-strong);
     }
 
-    .art-preview-bar {
-      position: relative;
-      z-index: 1;
+    .art-bar {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 8px 12px;
+      align-items: center;
+      padding: 7px 11px;
       border: 1px solid;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
+      font-variant-numeric: tabular-nums;
     }
 
-    .art-pill-row {
-      position: relative;
-      z-index: 1;
+    .art-pills {
       display: flex;
-      gap: 7px;
+      gap: 6px;
       flex-wrap: wrap;
     }
 
     .art-pill {
-      padding: 4px 11px;
-      font-size: 0.75rem;
+      padding: 3px 10px;
+      font-size: 0.74rem;
       font-weight: 600;
       border: 1px solid;
     }
 
-    .art-cards-row {
-      position: relative;
-      z-index: 1;
+    .art-cards {
       display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 10px;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 8px;
       flex: 1;
     }
 
-    .art-demo-card {
-      padding: 12px;
+    .art-card {
+      padding: 10px;
       border: 1px solid;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
     }
 
-    .art-caption-bar {
-      position: relative;
-      z-index: 1;
-      font-size: 0.82rem;
+    .art-foot {
       display: flex;
       justify-content: space-between;
-      gap: 10px;
-      opacity: 0.88;
-    }
-
-    .pillars-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 16px;
-    }
-
-    .pillar-title {
-      margin: 0 0 8px;
-      font-size: 1.06rem;
-      font-weight: 640;
-      display: flex;
-      align-items: center;
       gap: 8px;
+      font-size: 0.78rem;
+      opacity: 0.85;
     }
 
-    .pillar-body {
-      margin: 0;
-      font-size: 0.9rem;
-      color: var(--text-secondary);
+    /* Specs table */
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    .spec-table th, .spec-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .spec-table th {
+      width: 150px;
+      color: var(--fg);
+      font-weight: 600;
+    }
+
+    .spec-table td {
+      color: var(--fg-sub);
+    }
+
+    code {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 0.84em;
+      background: var(--surface-alt);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--fg);
     }
 
     .code-box {
       position: relative;
-      border-radius: 18px;
-      background: #080a0f;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      padding: 18px 20px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 16px 18px;
       overflow-x: auto;
     }
 
     .code-box pre {
       margin: 0;
-      font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
-      font-size: 0.86rem;
-      color: #e2e8f0;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 0.84rem;
+      color: var(--fg);
       user-select: text;
     }
 
     .copy-btn {
       position: absolute;
-      top: 12px;
-      right: 12px;
-      min-height: 36px;
-      padding: 0 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      background: rgba(255, 255, 255, 0.07);
-      color: var(--text-primary);
+      top: 10px;
+      right: 10px;
+      min-height: 34px;
+      padding: 0 11px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--surface-alt);
+      color: var(--fg);
       font: inherit;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       cursor: pointer;
       user-select: none;
     }
 
     footer {
-      margin-top: 56px;
-      padding: 28px 0 44px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      color: var(--text-muted);
-      font-size: 0.84rem;
+      padding: 24px 0 40px;
+      color: var(--fg-muted);
+      font-size: 0.82rem;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
+    }
+
+    footer a {
+      color: var(--fg-sub);
+      text-decoration: underline;
+    }
+
+    @media (max-width: 740px) {
+      .stat-strip {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .panel-box, .art-layout {
+        grid-template-columns: 1fr;
+      }
+      .hide-sm {
+        display: none;
+      }
+      .spec-table th {
+        width: 108px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .style-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
     }
   </style>
 </head>
 <body>
 
-  <div class="top-nav-wrap">
-    <nav class="top-nav" aria-label="主导航">
+  <header class="topbar">
+    <div class="topbar-inner">
       <a class="brand" href="#">
-        <img src="assets/logo.png" alt="" width="30" height="30" style="border-radius:7px;" />
-        <span>风风影影 V1.0</span>
+        <img src="assets/logo.png" alt="" width="24" height="24" />
+        <span>风风影影</span>
+        <span class="brand-ver">v1.0</span>
       </a>
-      <div class="nav-links">
-        <a class="nav-pill nav-hide-sm" href="#views">5 种视图</a>
-        <a class="nav-pill nav-hide-sm" href="#themes">9 款风格</a>
-        <a class="nav-pill nav-hide-sm" href="ue-map.html">交互地图</a>
-        <a class="nav-pill nav-hide-sm" href="#build">源码构建</a>
-        <a class="nav-pill nav-pill-gh" href="https://github.com/Boccp/LanMediaBrowser" target="_blank" rel="noopener">GitHub ↗</a>
-      </div>
-    </nav>
-  </div>
+      <nav class="nav" aria-label="页面导航">
+        <a class="nav-link hide-sm" href="#views">视图</a>
+        <a class="nav-link hide-sm" href="#themes">外观</a>
+        <a class="nav-link hide-sm" href="#specs">机制</a>
+        <a class="nav-link hide-sm" href="#build">构建</a>
+        <a class="nav-link" href="ue-map.html">交互地图</a>
+        <a class="nav-link" href="https://github.com/Boccp/LanMediaBrowser" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
 
-  <main class="container">
-    <section class="hero">
-      <div class="version-pill">
-        <span class="ruby-dot" aria-hidden="true"></span>
-        <span>风风影影 V1.0 · 内置 9 款美术风格与应用内直接更新</span>
-      </div>
-      <h1>薄如镜片，快若本机。<br />120Hz 局域网原画媒体库</h1>
-      <p class="hero-sub">
-        120 KB 零依赖 Windows 电脑端配合 2.5 MB 原生 Android 客户端，免配共享账号，直连播放电脑原画视频与图片，机械硬盘待机保持静默。
+  <main class="wrap">
+    <section class="intro">
+      <h1>风风影影 · LanMediaBrowser</h1>
+      <p class="lead">
+        局域网电脑原画视频与图片流式浏览器。Windows 单文件服务端配合 Android 客户端，同 Wi-Fi 自动发现连接，对源文件夹只读。
       </p>
 
-      <div class="cta-row">
+      <div class="actions">
         <a class="btn btn-primary" href="https://github.com/Boccp/LanMediaBrowser/releases/latest/download/LanMediaServer.exe">
-          <span>⬇ 下载 Windows 电脑端</span>
-          <span class="btn-meta">120 KB · 单文件</span>
+          <span>下载电脑端</span>
+          <span class="btn-meta">168 KB · .exe</span>
         </a>
-        <a class="btn btn-glass" href="https://github.com/Boccp/LanMediaBrowser/releases/latest/download/LanMediaBrowser.apk">
-          <span>📱 下载 Android 客户端</span>
-          <span class="btn-meta">2.5 MB · APK</span>
+        <a class="btn btn-secondary" href="https://github.com/Boccp/LanMediaBrowser/releases/latest/download/LanMediaBrowser.apk">
+          <span>下载安卓端</span>
+          <span class="btn-meta">2.56 MB · .apk</span>
         </a>
-        <a class="btn btn-glass" href="ue-map.html">
-          <span>🗺 浏览 UE 交互地图</span>
+        <a class="btn btn-secondary" href="ue-map.html">
+          <span>查看交互地图</span>
         </a>
       </div>
 
-      <div class="hero-stage">
-        <img
-          src="assets/hero-banner.jpg"
-          alt="超薄光学折射液态玻璃双窗格与绯红完成度微块概念视觉"
-          width="1600"
-          height="900"
-          fetchpriority="high"
-        />
-      </div>
-    </section>
-
-    <section class="metrics-grid" aria-label="实测性能指标">
-      <div class="obsidian-card">
-        <div class="metric-val">0.05<span class="metric-unit">ms</span></div>
-        <div class="metric-label">HTTP 206 视频跳时间首字节延迟 (p50)</div>
-      </div>
-      <div class="obsidian-card">
-        <div class="metric-val">0.34<span class="metric-unit">ms</span></div>
-        <div class="metric-label">系统固态盘缓存缩略图局域网交付</div>
-      </div>
-      <div class="obsidian-card">
-        <div class="metric-val">0.0<span class="metric-unit">dB</span></div>
-        <div class="metric-label">机械硬盘待机零后台扫盘、允许停转</div>
-      </div>
-      <div class="obsidian-card">
-        <div class="metric-val">120<span class="metric-unit">Hz</span></div>
-        <div class="metric-label">AGSL 实时曲面折射与虚拟化网格</div>
+      <div class="stat-strip" aria-label="实测指标">
+        <div class="stat-cell">
+          <div class="stat-val">0.05 ms</div>
+          <div class="stat-label">HTTP 206 跳转首字节 (p50)</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-val">0.34 ms</div>
+          <div class="stat-label">系统盘缓存缩略图响应</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-val">0.27 ms</div>
+          <div class="stat-label">千项文件夹尺寸头解析</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-val">只读</div>
+          <div class="stat-label">不改源目录，机械盘待机不扫盘</div>
+        </div>
       </div>
     </section>
 
     <section id="views" class="section">
-      <div class="section-eyebrow">Spatial Views</div>
-      <h2 class="section-title">五种空间视图 · 观看完成度微块同步</h2>
-      <p class="section-desc">
-        不同文件夹体量对应不同浏览密度。从保留完整宽高比的双窗格瀑布流，到单屏呈现百余项进度的极简色块矩阵，按需实时切换。
-      </p>
+      <h2>五种浏览视图</h2>
+      <p class="section-note">根据文件类型与数量切换列宽密度；所有视图共用同一套断续观看进度账本。</p>
 
-      <div class="tablist-scroller" role="tablist" aria-label="五种空间视图预览">
-        <button type="button" role="tab" id="tab-v1" aria-selected="true">智能横竖双窗格</button>
-        <button type="button" role="tab" id="tab-v2" aria-selected="false">无界紧凑图墙</button>
-        <button type="button" role="tab" id="tab-v3" aria-selected="false">巨幕沉浸画报</button>
-        <button type="button" role="tab" id="tab-v4" aria-selected="false">档案详情列表</button>
-        <button type="button" role="tab" id="tab-v5" aria-selected="false">极简色块矩阵</button>
+      <div class="tablist-scroller" role="tablist" aria-label="浏览视图">
+        <button type="button" role="tab" id="tab-v1" aria-selected="true">双列画廊</button>
+        <button type="button" role="tab" id="tab-v2" aria-selected="false">四列图墙</button>
+        <button type="button" role="tab" id="tab-v3" aria-selected="false">单列画报</button>
+        <button type="button" role="tab" id="tab-v4" aria-selected="false">详情列表</button>
+        <button type="button" role="tab" id="tab-v5" aria-selected="false">进度矩阵</button>
       </div>
 
       <div class="panels-stack">
         <div role="tabpanel" id="panel-v1" aria-labelledby="tab-v1" tabindex="0">
-          <div class="sim-panel-inner">
-            <div class="phone-frame" aria-hidden="true">
-              <div class="phone-glass-bar">
-                <span>全部 · 仅视频 · 仅图片</span>
-                <span>深度 42.8%</span>
-              </div>
-              <div class="sim-tile" style="height: 68px;">
-                <div style="padding:8px 10px;font-size:11px;color:rgba(255,255,255,.78);">21:9 宽银幕原片 · 自动跨双栏全宽排布</div>
+          <div class="panel-box">
+            <div class="phone-mock" aria-hidden="true">
+              <div class="mock-bar"><span>全部 · 仅视频 · 仅图片</span><span>42.8%</span></div>
+              <div class="sim-tile" style="height:60px;padding:8px 10px;font-size:11px;color:var(--fg-sub);">
+                21:9 超宽视频 · 跨双列完整显示
                 <div class="disc-bar"><span class="disc-seg" style="left:0;width:34%;"></span><span class="disc-seg" style="left:58%;width:28%;"></span></div>
               </div>
-              <div style="display:grid;grid-template-columns:1.58fr 1fr;gap:8px;flex:1;">
-                <div class="sim-tile" style="min-height:124px;padding:8px;display:flex;align-items:flex-end;">
-                  <div style="display:flex;align-items:center;gap:6px;font-size:11px;">
-                    <span class="glyph-badge" style="background:#be2d47;"><i></i></span>
-                    <span>16:9 舞台横屏_4K.mp4</span>
-                  </div>
-                </div>
-                <div class="sim-tile" style="min-height:124px;padding:8px;display:flex;align-items:flex-end;">
-                  <div style="display:flex;align-items:center;gap:6px;font-size:11px;">
-                    <span class="glyph-badge" style="background:#ff3b5c;"><i></i></span>
-                    <span>9:16 直拍.mp4</span>
-                  </div>
-                </div>
+              <div style="display:grid;grid-template-columns:1.56fr 1fr;gap:8px;flex:1;">
+                <div class="sim-tile" style="min-height:112px;padding:8px;display:flex;align-items:flex-end;font-size:11px;">16:9 横屏_4K.mp4</div>
+                <div class="sim-tile" style="min-height:112px;padding:8px;display:flex;align-items:flex-end;font-size:11px;">9:16 竖屏.mp4</div>
               </div>
             </div>
-            <div>
-              <h3 style="margin:0 0 10px;font-size:1.25rem;">智能横竖双窗格（默认）</h3>
-              <p class="pillar-body">
-                遇到 <code>21:9</code> 宽银幕视频自动跨双栏全宽舒展；遇到一横一竖素材时按真实宽高比分配左右列宽并交替主次列，不裁切画幅。长按任意视频卡片 60ms 内原位静音预览，左右拖动即可速览时间轴。
-              </p>
+            <div class="panel-text">
+              <h3>双列画廊（默认）</h3>
+              <p>按素材真实宽高比分配左右列宽，<code>21:9</code> 画幅自动跨双列显示，避免竖框裁切。长按视频卡片直接静音播放预览流，左右拖动可速览时间轴。</p>
             </div>
           </div>
         </div>
 
         <div role="tabpanel" id="panel-v2" aria-labelledby="tab-v2" hidden="until-found">
-          <div class="sim-panel-inner">
-            <div class="phone-frame" aria-hidden="true">
-              <div class="phone-glass-bar"><span>无界紧凑图墙 · 4 列 2dp 窄缝</span><span>64.0%</span></div>
+          <div class="panel-box">
+            <div class="phone-mock" aria-hidden="true">
+              <div class="mock-bar"><span>四列图墙 · 2dp 间距</span><span>64.0%</span></div>
               <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;flex:1;">
-                <div class="sim-tile" style="border-radius:4px;"></div>
-                <div class="sim-tile" style="border-radius:4px;"></div>
-                <div class="sim-tile" style="border-radius:4px;"></div>
-                <div class="sim-tile" style="border-radius:4px;"></div>
-                <div class="sim-tile" style="border-radius:4px;"></div>
-                <div class="sim-tile" style="border-radius:4px;"></div>
-                <div class="sim-tile" style="border-radius:4px;"></div>
-                <div class="sim-tile" style="border-radius:4px;"></div>
-                <div class="sim-tile" style="border-radius:4px;"></div>
-                <div class="sim-tile" style="border-radius:4px;"></div>
-                <div class="sim-tile" style="border-radius:4px;"></div>
-                <div class="sim-tile" style="border-radius:4px;"></div>
+                <div class="sim-tile"></div><div class="sim-tile"></div><div class="sim-tile"></div><div class="sim-tile"></div>
+                <div class="sim-tile"></div><div class="sim-tile"></div><div class="sim-tile"></div><div class="sim-tile"></div>
+                <div class="sim-tile"></div><div class="sim-tile"></div><div class="sim-tile"></div><div class="sim-tile"></div>
               </div>
             </div>
-            <div>
-              <h3 style="margin:0 0 10px;font-size:1.25rem;">无界紧凑图墙</h3>
-              <p class="pillar-body">
-                隐去文件名与留白，以 4 列 <code>2dp</code> 窄缝拼贴画幅，单屏同屏呈现 20–28 项视觉素材，右上角保留观看完成度微块，适合在数千张画集或摄影原片中快速扫视。
-              </p>
+            <div class="panel-text">
+              <h3>四列图墙</h3>
+              <p>隐去文件名，以 4 列 <code>2dp</code> 窄缝平铺画面，右上角保留观看进度微块，适合在大批量图集或摄影文件夹中快速扫视。</p>
             </div>
           </div>
         </div>
 
         <div role="tabpanel" id="panel-v3" aria-labelledby="tab-v3" hidden="until-found">
-          <div class="sim-panel-inner">
-            <div class="phone-frame" aria-hidden="true">
-              <div class="phone-glass-bar"><span>巨幕沉浸画报 · 单列通栏</span><span>18.5%</span></div>
-              <div class="sim-tile" style="flex:1;border-radius:16px;display:flex;flex-direction:column;justify-content:flex-end;padding:14px;">
-                <div style="display:flex;align-items:center;gap:7px;font-weight:600;font-size:13px;">
-                  <span class="glyph-badge" style="background:#ff3b5c;"><i></i></span>
-                  <span>Cinema_Master_HDR_4K60.mkv</span>
-                </div>
-                <div style="font-size:11px;color:var(--text-muted);margin:3px 0 8px;">14:28 · 3840×2160 · 4.82 GB</div>
+          <div class="panel-box">
+            <div class="phone-mock" aria-hidden="true">
+              <div class="mock-bar"><span>单列画报</span><span>18.5%</span></div>
+              <div class="sim-tile" style="flex:1;padding:12px;display:flex;flex-direction:column;justify-content:flex-end;">
+                <div style="font-size:12.5px;font-weight:600;">Master_HDR_4K60.mkv</div>
+                <div style="font-size:11px;color:var(--fg-muted);margin:2px 0 8px;">14:28 · 3840×2160 · 4.82 GB</div>
                 <div class="disc-bar" style="position:relative;left:0;right:0;bottom:0;"><span class="disc-seg" style="left:0;width:45%;"></span><span class="disc-seg" style="left:66%;width:24%;"></span></div>
               </div>
             </div>
-            <div>
-              <h3 style="margin:0 0 10px;font-size:1.25rem;">巨幕沉浸画报</h3>
-              <p class="pillar-body">
-                单列通栏满幅呈现高码率视频与超清原图，文件名、分辨率规格、体积与分段观看进度叠印于画幅底部暗角。
-              </p>
+            <div class="panel-text">
+              <h3>单列画报</h3>
+              <p>单列通栏展示大图，文件名、分辨率规格、体积与断续观看进度条叠印在画幅底部。</p>
             </div>
           </div>
         </div>
 
         <div role="tabpanel" id="panel-v4" aria-labelledby="tab-v4" hidden="until-found">
-          <div class="sim-panel-inner">
-            <div class="phone-frame" aria-hidden="true">
-              <div class="phone-glass-bar"><span>档案详情列表</span><span>81.2%</span></div>
-              <div class="sim-tile" style="padding:9px;display:flex;gap:10px;align-items:center;">
-                <div style="width:86px;height:52px;border-radius:8px;background:#1d2433;flex:none;"></div>
-                <div style="flex:1;font-size:11.5px;">
-                  <div style="display:flex;align-items:center;gap:6px;"><span class="glyph-badge" style="background:#ff3b5c;"><i></i></span><strong>EP01_原盘直出_HEVC.mkv</strong></div>
-                  <div style="color:var(--text-muted);font-size:10.5px;margin-top:3px;">24:12 · 3840×2160 · 2.14 GB · 92%</div>
+          <div class="panel-box">
+            <div class="phone-mock" aria-hidden="true">
+              <div class="mock-bar"><span>详情列表</span><span>81.2%</span></div>
+              <div class="sim-tile" style="padding:8px;display:flex;gap:10px;align-items:center;">
+                <div style="width:78px;height:48px;border-radius:5px;background:var(--bg);flex:none;"></div>
+                <div style="font-size:11.5px;">
+                  <div><strong>EP01_HEVC.mkv</strong></div>
+                  <div style="color:var(--fg-muted);font-size:10.5px;">24:12 · 3840×2160 · 2.14 GB · 已看 92%</div>
                 </div>
               </div>
-              <div class="sim-tile" style="padding:9px;display:flex;gap:10px;align-items:center;">
-                <div style="width:86px;height:52px;border-radius:8px;background:#181e2b;flex:none;"></div>
-                <div style="flex:1;font-size:11.5px;">
-                  <div style="display:flex;align-items:center;gap:6px;"><span class="glyph-badge" style="background:#6d2538;"><i style="opacity:.6;"></i></span><strong>EP02_幕后花絮_未看完.mp4</strong></div>
-                  <div style="color:var(--text-muted);font-size:10.5px;margin-top:3px;">11:05 · 1920×1080 · 640 MB · 38%</div>
+              <div class="sim-tile" style="padding:8px;display:flex;gap:10px;align-items:center;">
+                <div style="width:78px;height:48px;border-radius:5px;background:var(--bg);flex:none;"></div>
+                <div style="font-size:11.5px;">
+                  <div><strong>EP02_花絮.mp4</strong></div>
+                  <div style="color:var(--fg-muted);font-size:10.5px;">11:05 · 1920×1080 · 640 MB · 已看 38%</div>
                 </div>
               </div>
             </div>
-            <div>
-              <h3 style="margin:0 0 10px;font-size:1.25rem;">档案详情列表</h3>
-              <p class="pillar-body">
-                完整展示多行长文件名、拼音模糊匹配高亮、精确时长、分辨率、字节体积与分段观看记录，适合番剧剧集与教程归档。
-              </p>
+            <div class="panel-text">
+              <h3>详情列表</h3>
+              <p>横向展示多行长文件名、拼音匹配高亮字符、时长、分辨率、体积与分段进度，适合连续剧集与归档录屏。</p>
             </div>
           </div>
         </div>
 
         <div role="tabpanel" id="panel-v5" aria-labelledby="tab-v5" hidden="until-found">
-          <div class="sim-panel-inner">
-            <div class="phone-frame" aria-hidden="true">
-              <div class="phone-glass-bar"><span>极简色块矩阵 · 顶栏一键切换</span><span>100.0%</span></div>
+          <div class="panel-box">
+            <div class="phone-mock" aria-hidden="true">
+              <div class="mock-bar"><span>进度矩阵 · 顶栏直接切换</span><span>100.0%</span></div>
               <div class="matrix-grid" id="demo-matrix"></div>
             </div>
-            <div>
-              <h3 style="margin:0 0 10px;font-size:1.25rem;">极简色块矩阵</h3>
-              <p class="pillar-body">
-                将数千个文件映射为高密微方块：<strong>底色按累计观看比例线性加深，中心圆点按最后停留位置越近片尾越亮</strong>。长按任意方块即可唤出顶部取景器实时 60fps 预览视频。
-              </p>
+            <div class="panel-text">
+              <h3>进度矩阵</h3>
+              <p>将大量文件压缩为高密色块：底色越红代表累计观看比例越高，中心圆点越亮代表上次停留位置越接近片尾；长按任意色块可在顶部浮窗预览画面。</p>
             </div>
           </div>
         </div>
@@ -927,14 +798,11 @@
     </section>
 
     <section id="themes" class="section">
-      <div class="section-eyebrow">Art Direction Modes</div>
-      <h2 class="section-title">九款美术风格 · 设置内实时切换</h2>
-      <p class="section-desc">
-        默认采用薄透高光泽「大黑」液态玻璃；同时在「视图与外观」面板内置八款性格鲜明的平面与色彩体系，联动背景漫反射、圆角曲率、字体族与状态栏深浅图标。
-      </p>
+      <h2>九款外观风格</h2>
+      <p class="section-note">默认使用「大黑」液态玻璃；可在「视图与外观」面板切换另外八款配色与几何规范，设置自动持久保存。</p>
 
-      <div class="art-showcase-grid">
-        <div class="style-grid" role="group" aria-label="选择美术风格预览">
+      <div class="art-layout">
+        <div class="style-grid" role="group" aria-label="外观风格预览">
           <button type="button" class="style-chip" data-style="obsidian" aria-pressed="true">
             <span class="style-swatches"><i style="background:#06070a"></i><i style="background:#11151f"></i><i style="background:#ff3b5c"></i></span>
             <span class="style-name">大黑 · 默认</span>
@@ -973,75 +841,71 @@
           </button>
         </div>
 
-        <div class="art-preview-stage" id="art-stage" aria-live="polite">
-          <div class="art-preview-bar" id="art-bar">
-            <strong id="art-title">Cinema_4K · 智能双窗格</strong>
-            <span id="art-depth">深度 42.8%</span>
+        <div class="art-stage" id="art-stage" aria-live="polite">
+          <div class="art-bar" id="art-bar">
+            <strong>Cinema_4K · 双列画廊</strong>
+            <span>42.8%</span>
           </div>
-          <div class="art-pill-row">
+          <div class="art-pills">
             <span class="art-pill" id="art-pill-active">仅视频</span>
             <span class="art-pill" id="art-pill-idle1">全部</span>
             <span class="art-pill" id="art-pill-idle2">仅图片</span>
           </div>
-          <div class="art-cards-row">
-            <div class="art-demo-card" id="art-card-1">
-              <span style="font-size:0.75rem;opacity:0.72;">3840×1600 · 21:9</span>
+          <div class="art-cards">
+            <div class="art-card" id="art-card-1">
+              <span style="font-size:0.74rem;opacity:0.72;">3840×1600 · 21:9</span>
               <div>
-                <div style="font-size:0.86rem;font-weight:650;">Blade_Runner_OpenMatte.mkv</div>
-                <div style="height:4px;margin-top:7px;background:rgba(128,128,128,0.25);overflow:hidden;border-radius:99px;">
+                <div style="font-size:0.84rem;font-weight:600;">Blade_Runner_OpenMatte.mkv</div>
+                <div style="height:3px;margin-top:6px;background:rgba(128,128,128,0.25);overflow:hidden;">
                   <div id="art-prog-1" style="width:68%;height:100%;"></div>
                 </div>
               </div>
             </div>
-            <div class="art-demo-card" id="art-card-2">
-              <span style="font-size:0.75rem;opacity:0.72;">快捷路径</span>
+            <div class="art-card" id="art-card-2">
+              <span style="font-size:0.74rem;opacity:0.72;">快捷路径</span>
               <div>
-                <div style="font-size:0.86rem;font-weight:650;">RAW 摄影归档</div>
-                <div id="art-sub-2" style="font-size:0.74rem;opacity:0.72;margin-top:3px;">1,420 项文件</div>
+                <div style="font-size:0.84rem;font-weight:600;">RAW 摄影归档</div>
+                <div style="font-size:0.74rem;opacity:0.72;margin-top:2px;">1,420 项文件</div>
               </div>
             </div>
           </div>
-          <div class="art-caption-bar">
-            <span id="art-desc">超薄镜面液态玻璃 · 斯涅尔边缘折射 + 绯红进度语义色</span>
-            <span id="art-meta">圆角 100% · Sans</span>
+          <div class="art-foot">
+            <span id="art-desc">黑曜底色 · AGSL 曲面折射液态玻璃 + 绯红进度色</span>
+            <span id="art-meta">圆角 · Sans</span>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="acoustics" class="section">
-      <div class="section-eyebrow">Storage & Gesture Engineering</div>
-      <h2 class="section-title">护盘、跟手、不抢手势</h2>
-      <div class="pillars-grid">
-        <article class="obsidian-card">
-          <h3 class="pillar-title">🔇 机械硬盘待机静默</h3>
-          <p class="pillar-body">
-            通过 Win32 <code>IncursSeekPenalty</code> 自动区分机械盘与固态盘：机械盘取消开机扫盘与目录句柄监听，待机允许停转；已缓存缩略图由系统固态盘直出，未缓存新视频限制单磁头串行 <code>0.8s</code> 浅寻道提取。
-          </p>
-        </article>
-        <article class="obsidian-card">
-          <h3 class="pillar-title">🧭 深度同步与拖拽线性加速</h3>
-          <p class="pillar-body">
-            折叠态悬浮窗随文件夹真实深度在屏幕 <code>23%–77%</code> 安全带同步游走并显示 <code>0.1%</code> 级深度；按住上下拉拽按距离线性加速滚动，松手平滑归位不脱节。
-          </p>
-        </article>
-        <article class="obsidian-card">
-          <h3 class="pillar-title">🎬 双层帧预览与侧滑净空</h3>
-          <p class="pillar-body">
-            拖动进度条瞬间由百帧内存雪碧图 <code>0ms</code> 跟手，驻留自动叠替 <code>640p</code> 精确帧，上移手指三档变速精调；左右边缘预留 <code>58dp</code> 系统返回净空带，侧滑返回不误触快进。
-          </p>
-        </article>
-      </div>
+    <section id="specs" class="section">
+      <h2>核心机制</h2>
+      <table class="spec-table">
+        <tbody>
+          <tr>
+            <th>连接与更新</th>
+            <td>UDP 多网卡广播信标配合 <code>/24</code> 网段并发探针自动发现电脑；首次扫码装包后，后续版本支持在应用内直接下载更新。</td>
+          </tr>
+          <tr>
+            <th>深度悬浮窗</th>
+            <td>未展开时映射到屏幕右侧 <code>23%–77%</code> 区间并显示文件夹浏览深度百分比；按住上下拉拽按距离线性加速滚动，展开后可点击 6 列微缩图跳转。</td>
+          </tr>
+          <tr>
+            <th>播放与预览</th>
+            <td><code>HTTP 206</code> 分片直读原文件；拖动时间轴先由内存百帧雪碧图即时响应，停顿时替换为 <code>640p</code> 精确帧；支持外挂字幕自动转码与三档精细搜帧。</td>
+          </tr>
+          <tr>
+            <th>机械盘策略</th>
+            <td>通过 Win32 <code>IncursSeekPenalty</code> 识别盘体。机械盘跳过开机扫盘与目录监听句柄；缩略图保存在系统盘；未缓存机械盘视频单路串行读取文件头 <code>0.8s</code> 帧。</td>
+          </tr>
+        </tbody>
+      </table>
     </section>
 
-    <section id="build" class="section">
-      <div class="section-eyebrow">Build & Self-Test</div>
-      <h2 class="section-title">一行命令双端编译与自动化自检</h2>
-      <p class="section-desc">
-        Windows 电脑端直接调用系统内置 <code>.NET Framework 4.x csc.exe</code> 约 0.2 秒生成单文件可执行程序；Android 端自动执行 JUnit 单元测试、Lint 审查与 R8 签名打包：
-      </p>
+    <section id="build" class="section" style="border-bottom:0;">
+      <h2>源码构建</h2>
+      <p class="section-note">Windows 端调用系统内置 <code>csc.exe</code> 编译单文件程序；Android 端执行单元测试、Lint 检查与 R8 打包：</p>
       <div class="code-box">
-        <button type="button" class="copy-btn" id="copy-cmd-btn">复制命令</button>
+        <button type="button" class="copy-btn" id="copy-cmd-btn">复制</button>
         <pre id="build-cmd">git clone https://github.com/Boccp/LanMediaBrowser.git
 cd LanMediaBrowser
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test</pre>
@@ -1049,14 +913,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test</pre>
     </section>
 
     <footer>
-      <span>风风影影 V1.0 · LanMediaBrowser · MIT License · <a href="ue-map.html" style="color:var(--text-primary);text-decoration:underline;">UE 交互地图</a></span>
-      <span>Crafted by <a href="https://github.com/Boccp" style="color:var(--text-primary);text-decoration:underline;">Boccp</a></span>
+      <span>风风影影 (LanMediaBrowser) · MIT License</span>
+      <span><a href="ue-map.html">交互地图</a> · <a href="https://github.com/Boccp/LanMediaBrowser">GitHub</a></span>
     </footer>
   </main>
 
   <script>
     (() => {
-      // 1. Minimal Color Block Matrix demo
+      // 1. Progress Matrix sample
       const matrix = document.getElementById('demo-matrix');
       if (matrix) {
         const samples = [
@@ -1068,17 +932,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test</pre>
         for (const [w, p] of samples) {
           const cell = document.createElement('div');
           cell.className = 'matrix-cell';
-          const r = lerp(28, 255, w), g = lerp(32, 59, w), b = lerp(41, 92, w);
-          cell.style.backgroundColor = `rgb(${r},${g},${b})`;
+          cell.style.backgroundColor = `rgb(${lerp(24, 255, w)},${lerp(28, 59, w)},${lerp(36, 92, w)})`;
           const dot = document.createElement('span');
-          const dr = lerp(69, 255, p), dg = lerp(77, 255, p), db = lerp(94, 255, p);
-          dot.style.backgroundColor = `rgb(${dr},${dg},${db})`;
+          const d = lerp(74, 255, p);
+          dot.style.backgroundColor = `rgb(${d},${d},${lerp(96, 255, p)})`;
           cell.appendChild(dot);
           matrix.appendChild(cell);
         }
       }
 
-      // 2. Scoped Accessible Tabs per tablist
+      // 2. Accessible Tabs (selection follows focus + hidden="until-found" sync + fallback)
+      const supportsBeforeMatch = 'onbeforematch' in HTMLElement.prototype;
       document.querySelectorAll('[role="tablist"]').forEach((tablist) => {
         const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
         const panels = tabs.map(t => document.getElementById(t.id.replace('tab-', 'panel-')));
@@ -1093,8 +957,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test</pre>
               if (active) {
                 panel.removeAttribute('hidden');
                 panel.tabIndex = 0;
-              } else {
+              } else if (supportsBeforeMatch) {
                 panel.setAttribute('hidden', 'until-found');
+                panel.removeAttribute('tabindex');
+              } else {
+                panel.hidden = true;
                 panel.removeAttribute('tabindex');
               }
             }
@@ -1121,76 +988,78 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test</pre>
         });
 
         panels.forEach((panel, idx) => {
-          if (panel) {
+          if (panel && supportsBeforeMatch) {
             panel.addEventListener('beforematch', () => activateTab(tabs[idx], false));
+          } else if (panel && idx > 0) {
+            panel.hidden = true;
           }
         });
       });
 
-      // 3. Interactive 9-Mode Art Direction Previewer
+      // 3. 9 Art Modes Preview
       const ART_MODES = {
         obsidian: {
-          bg: 'radial-gradient(circle at 20% 10%, rgba(255,255,255,0.08), transparent 48%), #06070a',
-          fg: '#f8fafc', cardBg: 'rgba(15, 19, 28, 0.86)', border: 'rgba(255,255,255,0.22)',
-          barBg: 'rgba(255,255,255,0.07)', accent: '#ff3b5c', activeBg: 'rgba(255,255,255,0.14)', activeFg: '#ffffff',
-          radius: '18px', pillRadius: '999px', font: 'inherit',
-          desc: '超薄镜面液态玻璃 · 斯涅尔边缘折射 + 绯红进度语义色', meta: '圆角 100% · Sans'
+          bg: 'radial-gradient(circle at 20% 10%, rgba(255,255,255,0.07), transparent 48%), #06070a',
+          fg: '#f8fafc', cardBg: '#0e1118', border: 'rgba(255,255,255,0.2)',
+          barBg: 'rgba(255,255,255,0.06)', accent: '#ff3b5c', activeBg: 'rgba(255,255,255,0.14)', activeFg: '#ffffff',
+          radius: '14px', pillRadius: '10px', font: 'inherit',
+          desc: '黑曜底色 · AGSL 曲面折射液态玻璃 + 绯红进度色', meta: '圆角 · Sans'
         },
         radiant: {
           bg: 'linear-gradient(180deg, #ffffff 0%, #eef2f8 100%)',
           fg: '#0b101b', cardBg: '#ffffff', border: 'rgba(15,23,42,0.14)',
-          barBg: 'rgba(255,255,255,0.88)', accent: '#e11d48', activeBg: '#0b101b', activeFg: '#ffffff',
-          radius: '18px', pillRadius: '999px', font: 'inherit',
-          desc: '日间高透白瓷画廊 · 深墨排版与浅色状态栏自适应', meta: '圆角 95% · 日间高对比'
+          barBg: '#f8fafc', accent: '#e11d48', activeBg: '#0b101b', activeFg: '#ffffff',
+          radius: '14px', pillRadius: '10px', font: 'inherit',
+          desc: '日间白瓷底 · 深墨字色与浅色状态栏图标', meta: '圆角 · 日间'
         },
         socialist: {
-          bg: 'radial-gradient(circle at 84% 12%, rgba(184,29,24,0.10), transparent 54%), linear-gradient(180deg, #faf8f5 0%, #efeae3 100%)',
+          bg: 'radial-gradient(circle at 84% 12%, rgba(184,29,24,0.09), transparent 54%), linear-gradient(180deg, #faf8f5 0%, #efeae3 100%)',
           fg: '#1a1413', cardBg: '#faf8f5', border: 'rgba(184,29,24,0.28)',
-          barBg: 'rgba(250,248,245,0.9)', accent: '#b81d18', activeBg: '#b81d18', activeFg: '#faf8f5',
+          barBg: '#f6f2ed', accent: '#b81d18', activeBg: '#b81d18', activeFg: '#faf8f5',
           radius: '0px', pillRadius: '0px', font: 'inherit',
-          desc: '温润建筑洞石漫反射 · 零圆角矿物朱砂方构与深炭墨字', meta: '直角 0dp · 朱砂方石'
+          desc: '建筑洞石底 · 零圆角矿物朱砂方构与深炭墨字', meta: '0dp 直角 · 红方'
         },
         swiss: {
-          bg: 'linear-gradient(to right, rgba(13,13,13,0.07) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(to bottom, rgba(13,13,13,0.07) 1px, transparent 1px) 0 0 / 28px 28px, #f0f0ec',
+          bg: 'linear-gradient(to right, rgba(13,13,13,0.06) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(to bottom, rgba(13,13,13,0.06) 1px, transparent 1px) 0 0 / 28px 28px, #f0f0ec',
           fg: '#0d0d0d', cardBg: '#faf9f6', border: '#0d0d0d',
           barBg: '#faf9f6', accent: '#e62e25', activeBg: '#e62e25', activeFg: '#ffffff',
           radius: '0px', pillRadius: '0px', font: '"Helvetica Neue", Inter, Arial, sans-serif',
-          desc: 'Müller-Brockmann 模数网格 · 零圆角直角几何与瑞士信号红', meta: '直角 0dp · Grid'
+          desc: '模数网格底 · 零圆角直角几何与瑞士信号红', meta: '0dp 直角 · Grid'
         },
         eyecare: {
           bg: '#e5e2d5',
           fg: '#282d27', cardBg: '#eceae0', border: 'rgba(40,45,39,0.2)',
           barBg: '#efede4', accent: '#3e6b50', activeBg: '#3e6b50', activeFg: '#f5f4ee',
-          radius: '16px', pillRadius: '999px', font: 'inherit',
-          desc: '低蓝光暖调竹纸 · 松烟墨字色与青瓷绿柔和强调', meta: '圆角 90% · 淡淡低眩光'
+          radius: '12px', pillRadius: '9px', font: 'inherit',
+          desc: '暖调竹纸底 · 松烟墨字色与青瓷绿选中态', meta: '低蓝光 · 淡淡'
         },
         hub: {
           bg: '#000000',
           fg: '#f5f5f5', cardBg: '#121212', border: '#2b2b2b',
           barBg: '#0d0d0d', accent: '#ff9900', activeBg: '#ff9900', activeFg: '#000000',
-          radius: '7px', pillRadius: '6px', font: 'Inter, "Arial Black", system-ui, sans-serif',
-          desc: '纯黑舞台底色 · 高饱和亮橙实心胶囊配纯黑粗体字', meta: '紧凑圆角 · POPN PUP'
+          radius: '6px', pillRadius: '5px', font: 'Inter, system-ui, sans-serif',
+          desc: '纯黑底色 · 琥珀橙实心选中块配纯黑粗体字', meta: '紧凑圆角 · POPN PUP'
         },
         constructivism: {
-          bg: 'radial-gradient(circle at 82% 12%, rgba(217,37,29,0.12), transparent 52%), #131210',
-          fg: '#efe9dc', cardBg: '#1c1a17', border: 'rgba(239,233,220,0.34)',
+          bg: 'radial-gradient(circle at 82% 12%, rgba(217,37,29,0.11), transparent 52%), #131210',
+          fg: '#efe9dc', cardBg: '#1c1a17', border: 'rgba(239,233,220,0.32)',
           barBg: '#181613', accent: '#d9251d', activeBg: '#d9251d', activeFg: '#f6f2ea',
           radius: '0px', pillRadius: '0px', font: '"JetBrains Mono", Consolas, monospace',
-          desc: '暗碳正交建筑基准 · 羊皮纸高反差与等宽工程字体', meta: '直角 0dp · 黑方'
+          desc: '暗碳正交方构 · 羊皮纸浅字与等宽字体', meta: '0dp 直角 · 黑方'
         },
         ash: {
           bg: '#1b1d20',
           fg: '#d5d9e0', cardBg: '#23262b', border: 'rgba(213,217,224,0.16)',
           barBg: '#202328', accent: '#8a99ad', activeBg: '#323740', activeFg: '#e5e9f0',
-          radius: '12px', pillRadius: '999px', font: 'inherit',
-          desc: '暗房审片中性灰 · 抑制纯黑纯白高反差，色彩零干扰', meta: '圆角 72% · 低反差'
+          radius: '10px', pillRadius: '8px', font: 'inherit',
+          desc: '暗房中性灰 · 抑制纯黑与纯白高反差', meta: '低反差 · 抑灰'
         },
         reflection: {
-          bg: 'repeating-linear-gradient(180deg, rgba(103,198,245,0.06) 0px 1px, transparent 1px 14px), linear-gradient(180deg, #070a10 0%, #0d1624 100%)',
-          fg: '#e4ecf7', cardBg: 'rgba(13, 20, 32, 0.84)', border: 'rgba(148, 197, 248, 0.3)',
-          barBg: 'rgba(14, 22, 36, 0.78)', accent: '#67c6f5', activeBg: 'rgba(103,198,245,0.2)', activeFg: '#e4ecf7',
-          radius: '20px', pillRadius: '999px', font: '"Songti SC", Georgia, serif',
-          desc: '深水银镜水线波纹 · 冷调冰青光标与静谧衬线排版', meta: '圆角 108% · Serif'
+          bg: 'repeating-linear-gradient(180deg, rgba(103,198,245,0.05) 0px 1px, transparent 1px 14px), linear-gradient(180deg, #070a10 0%, #0d1624 100%)',
+          fg: '#e4ecf7', cardBg: 'rgba(13, 20, 32, 0.86)', border: 'rgba(148, 197, 248, 0.28)',
+          barBg: 'rgba(14, 22, 36, 0.8)', accent: '#67c6f5', activeBg: 'rgba(103,198,245,0.2)', activeFg: '#e4ecf7',
+          radius: '14px', pillRadius: '10px', font: '"Songti SC", Georgia, serif',
+          desc: '深水银镜底 · 水线波纹与冰青色强调', meta: '衬线 · 反思'
         }
       };
 
@@ -1247,15 +1116,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test</pre>
       });
       applyArtPreview('obsidian');
 
-      // 4. Copy command button
+      // 4. Copy command
       const copyBtn = document.getElementById('copy-cmd-btn');
       const cmdPre = document.getElementById('build-cmd');
       if (copyBtn && cmdPre) {
         copyBtn.addEventListener('click', async () => {
           try {
             await navigator.clipboard.writeText(cmdPre.textContent.trim());
-            copyBtn.textContent = '已复制 ✓';
-            setTimeout(() => { copyBtn.textContent = '复制命令'; }, 1800);
+            copyBtn.textContent = '已复制';
+            setTimeout(() => { copyBtn.textContent = '复制'; }, 1600);
           } catch (_) {}
         });
       }
