@@ -8,19 +8,21 @@
 
 # 风风影影 V1.0 · LanMediaBrowser
 
-**面向三星 120Hz AMOLED 打造的零配置局域网电脑原画视频 / 图片流媒体浏览器**  
-*超薄镜面折射液态玻璃 · 5 维高区分度空间视图 · 机械盘声学静音护盘 · 原生级零损流播*
+**面向三星 120Hz AMOLED 的局域网电脑原画视频 / 图片流媒体浏览器**  
+*超薄镜面折射液态玻璃 · 5 种空间视图 · 9 款美术风格 · 机械盘待机静默*
 
 [![Release](https://img.shields.io/github/v/release/Boccp/LanMediaBrowser?style=flat-square&label=Release&color=111319&labelColor=06070A)](https://github.com/Boccp/LanMediaBrowser/releases/latest)
 [![Live Showcase](https://img.shields.io/badge/Showcase-GitHub_Pages-FF3B5C?style=flat-square&labelColor=06070A)](https://boccp.github.io/LanMediaBrowser/)
+[![UE Map](https://img.shields.io/badge/UE_Map-Interactive_Flow-67C6F5?style=flat-square&labelColor=06070A)](https://boccp.github.io/LanMediaBrowser/ue-map.html)
 [![Android](https://img.shields.io/badge/Android-Kotlin_2.0_·_Compose_·_AGSL-F8FAFC?style=flat-square&labelColor=06070A)](#)
 [![PC Companion](https://img.shields.io/badge/Windows_Server-120_KB_Zero--Dep-E2E8F0?style=flat-square&labelColor=06070A)](#)
 [![License](https://img.shields.io/badge/License-MIT-94A3B8?style=flat-square&labelColor=06070A)](LICENSE)
 
 <p>
-  <a href="https://boccp.github.io/LanMediaBrowser/"><strong>🌐 官方交互式展示页</strong></a> ·
+  <a href="https://boccp.github.io/LanMediaBrowser/"><strong>🌐 官方展示主页</strong></a> ·
+  <a href="https://boccp.github.io/LanMediaBrowser/ue-map.html"><strong>🗺 UE 交互流程地图</strong></a> ·
   <a href="https://github.com/Boccp/LanMediaBrowser/releases/latest/download/LanMediaServer.exe"><strong>⬇ 下载电脑端 (120 KB)</strong></a> ·
-  <a href="https://github.com/Boccp/LanMediaBrowser/releases/latest/download/LanMediaBrowser.apk"><strong>📱 下载安卓端 APK (2.47 MB)</strong></a> ·
+  <a href="https://github.com/Boccp/LanMediaBrowser/releases/latest/download/LanMediaBrowser.apk"><strong>📱 下载安卓端 APK (2.5 MB)</strong></a> ·
   <a href="docs/architecture.md"><strong>📐 架构设计</strong></a> ·
   <a href="docs/perf-baseline.md"><strong>⚡ 性能基线</strong></a>
 </p>
@@ -54,11 +56,20 @@
 
 ## 核心工程与交互特性
 
-### 1. 超薄镜面折射液态玻璃（Wafer-Thin Optical Liquid Glass）
+### 1. 超薄镜面折射液态玻璃与 9 款可切换美术风格
 - 基于 Compose `GraphicsLayer` 零拷贝帧同步捕获与自定义 **AGSL `RuntimeShader`**：
-  - **真实斯涅尔曲面透镜折射（`n = 1.42`）+ R/G/B 边缘色散 + `26dp` 越界采样缓冲**，彻底根除高速滚动跨越玻璃边界时的 `TileMode.CLAMP` 频闪；
-  - **去厚重白雾、超薄镜面水光**：摒弃廉价大面积毛玻璃白雾，将边缘菲涅尔严格收敛在 `< 2.7dp` 唇边，叠加 `~1.1dp` 针尖级 `-48° / +132°` 镜面高光与 `0.68dp` 对角星芒细框，顶栏、`全部 / 仅视频 / 仅图片` 筛选胶囊、搜索岛与悬浮导航窗均呈现薄如蓝宝石镜片的通透光学质感。
-  - **克制黑曜调色板**：全局收敛为纯黑曜底色（`#06070A`）+ 纯白光学铬边 + **唯一语义强调色绯红 `WatchRuby (#FF3B5C)`**，让素材本身的色彩成为唯一主角。
+  - **真实斯涅尔曲面透镜折射（`n = 1.42`）+ R/G/B 边缘色散 + `26dp` 越界采样缓冲**，根除高速滚动跨越玻璃边界时的 `TileMode.CLAMP` 频闪；
+  - **去厚重白雾、超薄镜面水光**：边缘菲涅尔收敛在 `< 2.7dp` 唇边，叠加 `~1.1dp` 针尖级 `-48° / +132°` 镜面高光与 `0.68dp` 对角细框，顶栏、`全部 / 仅视频 / 仅图片` 筛选胶囊、搜索岛与悬浮导航窗均保持高通透光学质感。
+- **9 款内置美术风格（设置内实时切换、持久保存）**：
+  - **黑曜晶环（默认）**：`#06070A` 黑曜底色 + 薄透液态玻璃 + `#FF3B5C` 绯红进度语义色；
+  - **映白**：日间高透白瓷画廊（`#F4F6FA` / `#FFFFFF`），深墨排版与浅色系统状态栏自动适配；
+  - **社会主义现实主义**：暖阳宣纸底、朱红与黄铜鎏金双线画框、放射晨光与衬线标题；
+  - **瑞士国际主义平面风格**：Müller-Brockmann 模数网格、`0dp` 直角几何与 `#E62E25` 瑞士信号红；
+  - **淡淡护眼**：低蓝光暖调竹纸（`#E5E2D5`）、松烟墨字色与青瓷绿柔和强调；
+  - **P 站暗黑橙**：`#000000` 纯黑舞台配 `#FF9900` 亮橙实心胶囊与纯黑粗体字；
+  - **构成主义**：李西茨基斜切红楔构成、炭黑羊皮纸高反差、`0dp` 直角与等宽工程字体；
+  - **抑灰**：暗房审片低反差中性石板灰（`#1B1D20`），零纯黑纯白眩光干扰；
+  - **反思**：深水银镜水线波纹（`#070A10`）、冷调冰青光标与静谧衬线排版。
 
 ### 2. 五种高区分度空间视图架构 + 全视图完成度微块
 

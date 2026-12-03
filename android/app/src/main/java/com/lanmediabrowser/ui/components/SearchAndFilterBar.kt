@@ -43,6 +43,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lanmediabrowser.data.model.ArtStyleMode
 import com.lanmediabrowser.data.model.DurationFilter
 import com.lanmediabrowser.data.model.FilterState
 import com.lanmediabrowser.data.model.LongTermBrowserSettings
@@ -53,6 +54,7 @@ import com.lanmediabrowser.data.model.SearchMode
 import com.lanmediabrowser.data.model.SortField
 import com.lanmediabrowser.data.model.ViewMode
 import com.lanmediabrowser.data.model.WatchStateFilter
+import com.lanmediabrowser.ui.glass.ArtStyleSwatchCard
 import com.lanmediabrowser.ui.glass.LiquidGlassSurface
 import com.lanmediabrowser.ui.glass.RefractiveFilterCapsule
 import com.lanmediabrowser.ui.glass.SpatialChoicePill
@@ -60,12 +62,11 @@ import com.lanmediabrowser.ui.glass.SpatialModalSheet
 import com.lanmediabrowser.ui.glass.SpatialToggleSwitch
 import com.lanmediabrowser.ui.glass.obsidianSpecularCard
 import com.lanmediabrowser.ui.glass.tactileGlassClickable
-import com.lanmediabrowser.ui.theme.GlassTextShadow
 import com.lanmediabrowser.ui.theme.GlassTextStyle
+import com.lanmediabrowser.ui.theme.LocalArtTheme
 import com.lanmediabrowser.ui.theme.TextMuted
 import com.lanmediabrowser.ui.theme.TextPrimary
 import com.lanmediabrowser.ui.theme.TextSecondary
-import com.lanmediabrowser.ui.theme.WatchRuby
 import kotlin.math.roundToInt
 
 @Composable
@@ -87,12 +88,15 @@ fun SearchAndFuzzyFilterHeader(
     totalResultCount: Int,
     modifier: Modifier = Modifier
 ) {
+    val art = LocalArtTheme.current
+    val inputTextStyle = GlassTextStyle.copy(color = TextPrimary, fontSize = 16.sp)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
     ) {
-        // Row 1: Wafer-Thin High-Gloss Liquid Glass Search Capsule
+        // Row 1: Liquid Glass Search Bar
         LiquidGlassSurface(
             cornerRadius = 20.dp,
             refractionThickness = 15.dp,
@@ -110,14 +114,14 @@ fun SearchAndFuzzyFilterHeader(
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.86f),
+                    tint = art.chromeFg.copy(alpha = 0.84f),
                     modifier = Modifier.size(17.5.dp)
                 )
                 Spacer(Modifier.width(8.dp))
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (searchQuery.isEmpty()) {
                         Text(
-                            text = if (searchMode == SearchMode.FUZZY) "搜索文件名 / 拼音 / 跳字..." else "精确搜索关键词...",
+                            text = if (searchMode == SearchMode.FUZZY) "搜索文件名或拼音" else "精确搜索文件名",
                             color = TextSecondary,
                             style = GlassTextStyle,
                             fontSize = 13.5.sp,
@@ -128,8 +132,8 @@ fun SearchAndFuzzyFilterHeader(
                         value = searchQuery,
                         onValueChange = onSearchQueryChange,
                         singleLine = true,
-                        textStyle = TextStyle(color = TextPrimary, fontSize = 16.sp, shadow = GlassTextShadow),
-                        cursorBrush = SolidColor(Color.White),
+                        textStyle = inputTextStyle,
+                        cursorBrush = SolidColor(art.accentPrimary),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -145,7 +149,7 @@ fun SearchAndFuzzyFilterHeader(
                 }
 
                 HeaderMiniTogglePill(
-                    text = if (searchMode == SearchMode.FUZZY) "模糊" else "精确",
+                    text = searchMode.label,
                     active = searchMode == SearchMode.FUZZY,
                     onClick = onToggleSearchMode
                 )
@@ -153,7 +157,7 @@ fun SearchAndFuzzyFilterHeader(
                 Spacer(Modifier.width(5.dp))
 
                 HeaderMiniTogglePill(
-                    text = if (searchRecursive) "含子夹" else "本层",
+                    text = if (searchRecursive) "含子级" else "本层",
                     active = searchRecursive,
                     onClick = onToggleRecursive
                 )
@@ -162,7 +166,7 @@ fun SearchAndFuzzyFilterHeader(
 
         Spacer(Modifier.height(5.dp))
 
-        // Row 2: Genuine Live-Refractive Liquid Glass Filter Capsules (`全部`, `仅视频`, `仅图片`, `视图`, `模糊快筛`, `筛选/排序`)
+        // Row 2: Live-Refractive Liquid Glass Filter Capsules (`全部`, `仅视频`, `仅图片`, `视图`, `快筛`, `筛选`)
         val pillScroll = rememberScrollState()
         Row(
             modifier = Modifier
@@ -189,7 +193,7 @@ fun SearchAndFuzzyFilterHeader(
             )
 
             RefractiveFilterCapsule(
-                text = if (filterState.fuzzyFilterQuery.isNotBlank()) "快筛 · ${filterState.fuzzyFilterQuery}" else "模糊快筛",
+                text = if (filterState.fuzzyFilterQuery.isNotBlank()) "快筛 · ${filterState.fuzzyFilterQuery}" else "快筛",
                 selected = fuzzyFilterExpanded || filterState.fuzzyFilterQuery.isNotBlank(),
                 isScrolling = { pillScroll.isScrollInProgress },
                 onClick = onToggleFuzzyFilterExpanded
@@ -200,14 +204,24 @@ fun SearchAndFuzzyFilterHeader(
                 filterState.duration != DurationFilter.ALL ||
                 filterState.highResOnly
 
+            val filterIconTint = if (structuredActive && (
+                    art.mode == ArtStyleMode.HUB_STYLE ||
+                        art.mode == ArtStyleMode.SWISS_INTERNATIONAL ||
+                        art.mode == ArtStyleMode.SOCIALIST_REALISM ||
+                        art.mode == ArtStyleMode.CONSTRUCTIVISM ||
+                        art.mode == ArtStyleMode.GENTLE_EYECARE ||
+                        art.mode == ArtStyleMode.RADIANT_WHITE
+                    )
+            ) art.onAccentPrimary else art.chromeFg
+
             RefractiveFilterCapsule(
-                text = "筛选/排序",
+                text = "筛选",
                 selected = structuredActive,
                 leadingContent = {
                     Icon(
                         imageVector = Icons.Rounded.FilterAlt,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = filterIconTint,
                         modifier = Modifier.size(13.dp)
                     )
                 },
@@ -219,7 +233,6 @@ fun SearchAndFuzzyFilterHeader(
                 cornerRadius = 99.dp,
                 blurRadius = 1.0.dp,
                 refractionThickness = 10.dp,
-                tintAlpha = 0.05f,
                 shadowElevation = 2.dp
             ) {
                 Text(
@@ -233,11 +246,10 @@ fun SearchAndFuzzyFilterHeader(
             }
         }
 
-        // Expandable Wafer-Thin Liquid Glass Fuzzy Filter Island
+        // Expandable Fuzzy Filter Island
         AnimatedVisibility(visible = fuzzyFilterExpanded || filterState.fuzzyFilterQuery.isNotBlank()) {
             LiquidGlassSurface(
                 cornerRadius = 18.dp,
-                tintAlpha = 0.09f,
                 borderBoost = 1.08f,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -245,15 +257,15 @@ fun SearchAndFuzzyFilterHeader(
             ) {
                 Column(modifier = Modifier.padding(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.5.dp))
+                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = art.chromeFg, modifier = Modifier.size(15.5.dp))
                         Spacer(Modifier.width(7.dp))
                         Box(modifier = Modifier.weight(1f)) {
                             if (filterState.fuzzyFilterQuery.isEmpty()) {
                                 Text(
-                                    text = "输入快筛词（如：未看 竖屏 4k mp4）实时收窄视图",
+                                    text = "例：未看 竖屏 4K",
                                     color = TextSecondary,
                                     style = GlassTextStyle,
-                                    fontSize = 12.sp,
+                                    fontSize = 12.5.sp,
                                     maxLines = 1
                                 )
                             }
@@ -261,8 +273,8 @@ fun SearchAndFuzzyFilterHeader(
                                 value = filterState.fuzzyFilterQuery,
                                 onValueChange = onFuzzyFilterChange,
                                 singleLine = true,
-                                textStyle = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, shadow = GlassTextShadow),
-                                cursorBrush = SolidColor(Color.White),
+                                textStyle = GlassTextStyle.copy(color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                                cursorBrush = SolidColor(art.accentPrimary),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -312,16 +324,21 @@ private fun HeaderMiniTogglePill(
     active: Boolean,
     onClick: () -> Unit
 ) {
+    val art = LocalArtTheme.current
+    val isHubActive = active && art.mode == ArtStyleMode.HUB_STYLE
     Box(
         modifier = Modifier
-            .obsidianSpecularCard(cornerRadius = 99.dp, selected = active, fillAlpha = if (active) 0.18f else 0.06f)
+            .obsidianSpecularCard(cornerRadius = 99.dp, selected = active)
             .tactileGlassClickable(onClick = onClick)
             .padding(horizontal = 9.dp, vertical = 4.dp)
     ) {
         Text(
             text = text,
-            color = if (active) Color.White else TextSecondary,
-            style = GlassTextStyle,
+            color = when {
+                isHubActive -> art.onAccentPrimary
+                active -> TextPrimary
+                else -> TextSecondary
+            },
             fontSize = 10.5.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
         )
@@ -335,6 +352,7 @@ fun SheetGlassHeader(
     trailingAction: (@Composable () -> Unit)? = null,
     onClose: () -> Unit
 ) {
+    val art = LocalArtTheme.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -347,8 +365,7 @@ fun SheetGlassHeader(
                 text = title,
                 color = TextPrimary,
                 fontSize = 16.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.2.sp
+                fontWeight = FontWeight.SemiBold
             )
             if (!subtitle.isNullOrBlank()) {
                 Spacer(Modifier.height(2.dp))
@@ -365,10 +382,10 @@ fun SheetGlassHeader(
             Box(
                 modifier = Modifier
                     .size(29.dp)
-                    .obsidianSpecularCard(cornerRadius = 99.dp, selected = false, fillAlpha = 0.10f),
+                    .obsidianSpecularCard(cornerRadius = 99.dp, selected = false),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Close, contentDescription = "关闭", tint = Color.White, modifier = Modifier.size(15.5.dp))
+                Icon(Icons.Rounded.Close, contentDescription = "关闭", tint = art.chromeFg, modifier = Modifier.size(15.5.dp))
             }
         }
     }
@@ -393,25 +410,24 @@ fun StructuredFilterAndSortSheet(
                 .padding(horizontal = 18.dp, vertical = 4.dp)
         ) {
             SheetGlassHeader(
-                title = "多维筛选与排序",
-                subtitle = "排序规则自动持久记忆，实时作用于当前目录",
+                title = "筛选与排序",
                 trailingAction = {
                     if (filterState.hasActiveFilter) {
                         Box(
                             modifier = Modifier
                                 .padding(end = 4.dp)
-                                .obsidianSpecularCard(cornerRadius = 99.dp, selected = false, fillAlpha = 0.10f)
+                                .obsidianSpecularCard(cornerRadius = 99.dp, selected = false)
                                 .tactileGlassClickable { onUpdateFilter(FilterState()) }
                                 .padding(horizontal = 11.dp, vertical = 5.5.dp)
                         ) {
-                            Text("重置筛选", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                            Text("重置", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 },
                 onClose = onDismiss
             )
 
-            SectionLabel("排序依据")
+            SectionLabel("排序")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -431,7 +447,7 @@ fun StructuredFilterAndSortSheet(
                 }
             }
 
-            SectionLabel("观看完成状态")
+            SectionLabel("观看进度")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -446,7 +462,7 @@ fun StructuredFilterAndSortSheet(
                 }
             }
 
-            SectionLabel("画幅比例方向")
+            SectionLabel("画幅")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -461,7 +477,7 @@ fun StructuredFilterAndSortSheet(
                 }
             }
 
-            SectionLabel("视频时长区间")
+            SectionLabel("时长")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -488,10 +504,12 @@ fun StructuredFilterAndSortSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("仅显示 1080P / 2K / 4K 超清媒体", color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                    Text("自动过滤低分辨率素材与表情缩略小图", color = TextMuted, fontSize = 11.sp)
-                }
+                Text(
+                    text = "仅看 1080P 及以上",
+                    color = if (filterState.highResOnly && LocalArtTheme.current.mode == ArtStyleMode.HUB_STYLE) LocalArtTheme.current.onAccentPrimary else TextPrimary,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
                 Spacer(Modifier.width(12.dp))
                 SpatialToggleSwitch(
                     checked = filterState.highResOnly,
@@ -510,6 +528,7 @@ fun ViewSettingsBottomSheet(
     onUpdateSettings: ((LongTermBrowserSettings) -> LongTermBrowserSettings) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val art = LocalArtTheme.current
     val sheetScroll = rememberScrollState()
     SpatialModalSheet(onDismissRequest = onDismiss) {
         Column(
@@ -520,51 +539,79 @@ fun ViewSettingsBottomSheet(
                 .padding(horizontal = 18.dp, vertical = 4.dp)
         ) {
             SheetGlassHeader(
-                title = "5 种高区分度视图架构",
-                subtitle = "空间排布密度与信息形态自由切换 · 完成度微块全局同步",
+                title = "视图与外观",
                 onClose = onDismiss
             )
 
-            ViewMode.entries.forEach { mode ->
-                val selected = settings.viewMode == mode
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .obsidianSpecularCard(cornerRadius = 17.dp, selected = selected)
-                        .tactileGlassClickable(
-                            isParentScrollingProvider = { sheetScroll.isScrollInProgress },
-                            onClick = { onUpdateSettings { it.copy(viewMode = mode) } }
+            // 9 Art-Direction Visual Modes (2-column responsive swatch grid)
+            SectionLabel("外观风格")
+            val modes = ArtStyleMode.entries
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                for (rowIdx in modes.indices step 2) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val m1 = modes[rowIdx]
+                        ArtStyleSwatchCard(
+                            mode = m1,
+                            selected = settings.artStyle == m1,
+                            isScrolling = { sheetScroll.isScrollInProgress },
+                            onClick = { onUpdateSettings { it.copy(artStyle = m1) } },
+                            modifier = Modifier.weight(1f)
                         )
-                        .padding(horizontal = 13.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ViewModeStructureGlyph(mode = mode, active = selected)
-                    Spacer(Modifier.width(13.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = mode.label,
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                        )
-                        Spacer(Modifier.height(1.5.dp))
-                        Text(text = mode.desc, color = TextMuted, fontSize = 11.sp)
-                    }
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .obsidianSpecularCard(cornerRadius = 99.dp, selected = true, fillAlpha = 0.20f)
-                                .padding(horizontal = 8.5.dp, vertical = 3.dp)
-                        ) {
-                            Text("当前", color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                        val m2 = modes.getOrNull(rowIdx + 1)
+                        if (m2 != null) {
+                            ArtStyleSwatchCard(
+                                mode = m2,
+                                selected = settings.artStyle == m2,
+                                isScrolling = { sheetScroll.isScrollInProgress },
+                                onClick = { onUpdateSettings { it.copy(artStyle = m2) } },
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
                         }
                     }
                 }
             }
 
+            SectionLabel("布局视图")
+            ViewMode.entries.forEach { mode ->
+                val selected = settings.viewMode == mode
+                val isHubSel = selected && art.mode == ArtStyleMode.HUB_STYLE
+                val rowFg = if (isHubSel) art.onAccentPrimary else TextPrimary
+                val rowSub = if (isHubSel) art.onAccentPrimary.copy(alpha = 0.72f) else TextMuted
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.5.dp)
+                        .obsidianSpecularCard(cornerRadius = 17.dp, selected = selected)
+                        .tactileGlassClickable(
+                            isParentScrollingProvider = { sheetScroll.isScrollInProgress },
+                            onClick = { onUpdateSettings { it.copy(viewMode = mode) } }
+                        )
+                        .padding(horizontal = 13.dp, vertical = 10.5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ViewModeStructureGlyph(mode = mode, active = selected, overrideFg = if (isHubSel) art.onAccentPrimary else null)
+                    Spacer(Modifier.width(13.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = mode.label,
+                            color = rowFg,
+                            fontSize = 14.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                        )
+                        Spacer(Modifier.height(1.dp))
+                        Text(text = mode.desc, color = rowSub, fontSize = 11.sp)
+                    }
+                }
+            }
+
             if (settings.viewMode == ViewMode.ASYMMETRIC_TWO_PANE) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -579,7 +626,7 @@ fun ViewSettingsBottomSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "双窗格基准比 · 左 $pctLeft% : 右 $pctRight%",
+                            text = "双列宽比  $pctLeft% : $pctRight%",
                             color = TextPrimary,
                             style = TextStyle(fontFeatureSettings = "tnum"),
                             fontSize = 13.sp,
@@ -587,16 +634,17 @@ fun ViewSettingsBottomSheet(
                         )
                         Row(
                             modifier = Modifier
-                                .obsidianSpecularCard(cornerRadius = 99.dp, selected = settings.swapAsymmetricPanes, fillAlpha = 0.12f)
+                                .obsidianSpecularCard(cornerRadius = 99.dp, selected = settings.swapAsymmetricPanes)
                                 .tactileGlassClickable {
                                     onUpdateSettings { it.copy(swapAsymmetricPanes = !it.swapAsymmetricPanes) }
                                 }
                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                            val swapFg = if (settings.swapAsymmetricPanes && art.mode == ArtStyleMode.HUB_STYLE) art.onAccentPrimary else TextPrimary
+                            Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = swapFg, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("主次互换", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            Text("左右互换", color = swapFg, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                     Slider(
@@ -604,15 +652,15 @@ fun ViewSettingsBottomSheet(
                         onValueChange = { r -> onUpdateSettings { it.copy(primaryPaneRatio = r) } },
                         valueRange = 0.54f..0.72f,
                         colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = Color.White,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.14f)
+                            thumbColor = art.accentPrimary,
+                            activeTrackColor = art.accentPrimary,
+                            inactiveTrackColor = art.rimColor.copy(alpha = 0.18f)
                         )
                     )
                 }
             }
 
-            SectionLabel("视频播放完毕默认行为")
+            SectionLabel("视频播完后")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -628,11 +676,11 @@ fun ViewSettingsBottomSheet(
             }
 
             if (settings.viewMode == ViewMode.ASYMMETRIC_TWO_PANE) {
-                SectionLabel("画廊卡片标题最大行数")
+                SectionLabel("文件名行数")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 2, 3).forEach { lines ->
                         SpatialChoicePill(
-                            text = "${lines} 行",
+                            text = "$lines 行",
                             selected = settings.filenameMaxLines == lines,
                             isScrolling = { sheetScroll.isScrollInProgress },
                             onClick = { onUpdateSettings { it.copy(filenameMaxLines = lines) } }
@@ -653,10 +701,7 @@ fun ViewSettingsBottomSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("长按高帧预览时默认静音", color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                    Text("关闭后长按卡片预览视频将同时输出音轨", color = TextMuted, fontSize = 11.sp)
-                }
+                Text("长按预览时静音", color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.width(12.dp))
                 SpatialToggleSwitch(
                     checked = settings.previewAudioMuted,
@@ -669,8 +714,17 @@ fun ViewSettingsBottomSheet(
 }
 
 @Composable
-private fun ViewModeStructureGlyph(mode: ViewMode, active: Boolean) {
-    val fg = if (active) Color.White else Color.White.copy(alpha = 0.50f)
+private fun ViewModeStructureGlyph(
+    mode: ViewMode,
+    active: Boolean,
+    overrideFg: Color? = null
+) {
+    val art = LocalArtTheme.current
+    val baseFg = overrideFg ?: art.chromeFg
+    val fg = if (active) baseFg else baseFg.copy(alpha = 0.50f)
+    val watchCol = art.watchFull
+    val cs = art.cornerScale
+
     Canvas(
         modifier = Modifier
             .width(36.dp)
@@ -678,7 +732,7 @@ private fun ViewModeStructureGlyph(mode: ViewMode, active: Boolean) {
     ) {
         val w = size.width
         val h = size.height
-        val r = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
+        val r = CornerRadius(2.5.dp.toPx() * cs, 2.5.dp.toPx() * cs)
         when (mode) {
             ViewMode.ASYMMETRIC_TWO_PANE -> {
                 val lw = w * 0.58f
@@ -725,7 +779,7 @@ private fun ViewModeStructureGlyph(mode: ViewMode, active: Boolean) {
                         val ox = cx * (cw + gap)
                         val oy = ry * (ch + gap)
                         val isWatchedSample = (cx + ry) % 3 == 0
-                        drawRoundRect(if (isWatchedSample) WatchRuby else fg.copy(alpha = 0.38f), Offset(ox, oy), Size(cw, ch), r)
+                        drawRoundRect(if (isWatchedSample) watchCol else fg.copy(alpha = 0.38f), Offset(ox, oy), Size(cw, ch), r)
                         drawCircle(Color.White, radius = 1.2.dp.toPx(), center = Offset(ox + cw / 2f, oy + ch / 2f))
                     }
                 }
@@ -741,7 +795,6 @@ private fun SectionLabel(text: String) {
         color = TextMuted,
         fontSize = 11.5.sp,
         fontWeight = FontWeight.Medium,
-        letterSpacing = 0.3.sp,
-        modifier = Modifier.padding(top = 14.dp, bottom = 7.dp)
+        modifier = Modifier.padding(top = 13.dp, bottom = 7.dp)
     )
 }

@@ -8,8 +8,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import com.lanmediabrowser.ui.AppScreen
 import com.lanmediabrowser.ui.MainViewModel
 import com.lanmediabrowser.ui.screens.BrowserScreen
@@ -17,6 +20,7 @@ import com.lanmediabrowser.ui.screens.HomePathsScreen
 import com.lanmediabrowser.ui.screens.ImageViewerScreen
 import com.lanmediabrowser.ui.screens.VideoPlayerScreen
 import com.lanmediabrowser.ui.theme.LanMediaTheme
+import com.lanmediabrowser.ui.theme.LocalArtTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -35,8 +39,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            LanMediaTheme {
-                val screen by vm.screen.collectAsState()
+            val settings by vm.settings.collectAsState()
+            val screen by vm.screen.collectAsState()
+
+            LanMediaTheme(artStyle = settings.artStyle) {
+                val art = LocalArtTheme.current
+                val view = LocalView.current
+                val useDarkSystemIcons = art.isLight && (screen is AppScreen.Home || screen is AppScreen.Browser)
+
+                SideEffect {
+                    val ctl = WindowCompat.getInsetsController(window, view)
+                    ctl.isAppearanceLightStatusBars = useDarkSystemIcons
+                    ctl.isAppearanceLightNavigationBars = useDarkSystemIcons
+                }
 
                 BackHandler(enabled = screen !is AppScreen.Home) {
                     vm.navigateBack()

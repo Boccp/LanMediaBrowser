@@ -81,6 +81,7 @@ import com.lanmediabrowser.ui.glass.LiquidGlassSurface
 import com.lanmediabrowser.ui.glass.obsidianSpecularCard
 import com.lanmediabrowser.ui.glass.tactileGlassClickable
 import com.lanmediabrowser.ui.theme.GlassTextStyle
+import com.lanmediabrowser.ui.theme.LocalArtTheme
 import com.lanmediabrowser.ui.theme.TextPrimary
 import com.lanmediabrowser.ui.theme.TextSecondary
 import com.lanmediabrowser.ui.theme.WatchRuby
@@ -341,13 +342,14 @@ fun FloatingMinimapOverlay(
                     }
                 }
         ) {
+            val art = LocalArtTheme.current
             val isDragging = activeDragDirection != 0
             LiquidGlassSurface(
                 cornerRadius = 20.dp,
                 blurRadius = 1.3.dp,
                 refractionThickness = 14.dp,
-                tintColor = if (isDragging) Color.White else Color(0xFF07090E),
-                tintAlpha = if (isDragging) 0.12f else 0.065f,
+                tintColor = if (isDragging) art.accentPrimary else null,
+                tintAlpha = if (isDragging) (if (art.isLight) 0.22f else 0.16f) else -1f,
                 borderBoost = if (isDragging) 1.55f else 1.08f,
                 shadowElevation = if (isDragging) 12.dp else 6.dp
             ) {
@@ -363,8 +365,8 @@ fun FloatingMinimapOverlay(
                             1 -> Icons.Rounded.KeyboardArrowDown
                             else -> Icons.Rounded.Explore
                         },
-                        contentDescription = "缩略图方位导航",
-                        tint = Color.White,
+                        contentDescription = "方位导航",
+                        tint = art.chromeFg,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.height(2.dp))
@@ -422,10 +424,11 @@ fun FloatingMinimapOverlay(
                 derivedStateOf { computeMiniGridScrollFraction(miniGridState, items.size) }
             }
 
+            val art = LocalArtTheme.current
             LiquidGlassSurface(
                 cornerRadius = 26.dp,
                 blurRadius = 1.6.dp,
-                tintAlpha = 0.11f,
+                tintAlpha = if (art.isLight) 0.72f else 0.11f,
                 borderBoost = 1.15f,
                 shadowElevation = 18.dp,
                 modifier = Modifier
@@ -441,14 +444,14 @@ fun FloatingMinimapOverlay(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "方位快览 · $detailedDepthText",
+                                text = "方位 · $detailedDepthText",
                                 color = TextPrimary,
                                 style = GlassTextStyle.copy(fontFeatureSettings = "tnum"),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "第 $safeOrdinal / ${items.size} 项 · 点缩略图瞬移",
+                                text = "$safeOrdinal / ${items.size}",
                                 color = TextSecondary,
                                 style = GlassTextStyle.copy(fontFeatureSettings = "tnum"),
                                 fontSize = 10.sp
@@ -459,7 +462,7 @@ fun FloatingMinimapOverlay(
                             Box(
                                 modifier = Modifier
                                     .padding(horizontal = 2.dp)
-                                    .obsidianSpecularCard(cornerRadius = 8.dp, selected = false, fillAlpha = 0.12f)
+                                    .obsidianSpecularCard(cornerRadius = 8.dp, selected = false)
                                     .tactileGlassClickable {
                                         ViewportBandwidthScheduler.bumpEpochAndPurgeQueuedThumbnails()
                                         scope.launch { miniGridState.scrollToItem((idx - 6).coerceAtLeast(0)) }
@@ -467,7 +470,7 @@ fun FloatingMinimapOverlay(
                                     }
                                     .padding(horizontal = 7.5.dp, vertical = 4.5.dp)
                             ) {
-                                Text(lbl, color = Color.White, style = GlassTextStyle, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text(lbl, color = TextPrimary, style = GlassTextStyle, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
 
@@ -480,13 +483,13 @@ fun FloatingMinimapOverlay(
                             Box(
                                 modifier = Modifier
                                     .size(28.dp)
-                                    .obsidianSpecularCard(cornerRadius = 99.dp, selected = false, fillAlpha = 0.14f),
+                                    .obsidianSpecularCard(cornerRadius = 99.dp, selected = false),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "关闭导航窗",
-                                    tint = Color.White,
+                                    contentDescription = "关闭",
+                                    tint = art.chromeFg,
                                     modifier = Modifier.size(15.dp)
                                 )
                             }
@@ -517,18 +520,19 @@ fun FloatingMinimapOverlay(
                             ) { index, item ->
                                 val inMainViewport = index in currentViewportRange
                                 val watchedRatio = MinimalColorBlockSpec.computeWatchedRatio(item)
-                                val placeholderTint = MinimalColorBlockSpec.computeTileColor(watchedRatio)
+                                val placeholderTint = MinimalColorBlockSpec.computeTileColor(watchedRatio, art.watchBase, art.watchFull)
+                                val tileR = (5f * art.cornerScale).coerceAtLeast(0f).dp
 
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .aspectRatio(1.15f)
-                                        .clip(RoundedCornerShape(5.dp))
+                                        .clip(RoundedCornerShape(tileR))
                                         .background(placeholderTint)
                                         .border(
-                                            width = if (inMainViewport) 1.5.dp else 0.5.dp,
-                                            color = if (inMainViewport) Color.White else Color.White.copy(alpha = 0.14f),
-                                            shape = RoundedCornerShape(5.dp)
+                                            width = if (inMainViewport) 1.6.dp else 0.5.dp,
+                                            color = if (inMainViewport) art.accentPrimary else art.rimColor.copy(alpha = 0.22f),
+                                            shape = RoundedCornerShape(tileR)
                                         )
                                         .tactileGlassClickable(
                                             isParentScrollingProvider = { miniGridState.isScrollInProgress },
@@ -600,13 +604,16 @@ private fun MinimapVerticalScrubRail(
     onScrubStateChanged: (Boolean) -> Unit,
     onScrubToIndex: (targetIdx: Int, commitMainJump: Boolean) -> Unit
 ) {
+    val art = LocalArtTheme.current
+    val watchCol = WatchRuby
+    val railR = (99f * art.cornerScale).coerceAtLeast(2f).dp
     Box(
         modifier = Modifier
             .width(24.dp)
             .fillMaxHeight()
-            .clip(RoundedCornerShape(99.dp))
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(0.6.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(99.dp))
+            .clip(RoundedCornerShape(railR))
+            .background(art.elevatedBg.copy(alpha = 0.65f))
+            .border(0.6.dp, art.rimColor.copy(alpha = 0.22f), RoundedCornerShape(railR))
             .pointerInput(totalCount) {
                 if (totalCount <= 1) return@pointerInput
                 awaitEachGesture {
@@ -648,20 +655,20 @@ private fun MinimapVerticalScrubRail(
             val h = size.height
 
             drawLine(
-                color = Color.White.copy(alpha = 0.18f),
+                color = art.rimColor.copy(alpha = 0.24f),
                 start = Offset(cx, 0f),
                 end = Offset(cx, h),
                 strokeWidth = 1.4.dp.toPx()
             )
 
             drawCircle(
-                color = WatchRuby,
+                color = watchCol,
                 radius = 3.8.dp.toPx(),
                 center = Offset(cx, mainDepthFraction.coerceIn(0f, 1f) * h)
             )
 
             drawCircle(
-                color = Color.White,
+                color = art.chromeFg,
                 radius = 5.2.dp.toPx(),
                 center = Offset(cx, activeFraction.coerceIn(0f, 1f) * h)
             )

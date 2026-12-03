@@ -87,7 +87,7 @@ namespace LanMediaServer.Ui
             Controls.Add(leftPanel);
 
             Label lblQrTitle = new Label();
-            lblQrTitle.Text = "📲 三星手机同 Wi-Fi 扫码装包";
+            lblQrTitle.Text = "📲 手机同 Wi-Fi 扫码安装";
             lblQrTitle.Font = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold);
             lblQrTitle.ForeColor = Color.FromArgb(56, 189, 248);
             lblQrTitle.Location = new Point(18, 16);
@@ -114,21 +114,21 @@ namespace LanMediaServer.Ui
             _lblStatus.Size = new Size(246, 44);
             _lblStatus.ForeColor = Color.FromArgb(74, 222, 128);
             _lblStatus.TextAlign = ContentAlignment.MiddleCenter;
-            _lblStatus.Text = "● 自动发现信标运行中\n安装 App 后打开即自动连接";
+            _lblStatus.Text = "● 局域网自动发现运行中\n安装后打开即可自动连接";
             leftPanel.Controls.Add(_lblStatus);
 
-            Button btnFirewall = CreateFlatButton("🛡 一键放行局域网防火墙", new Point(22, 365), new Size(230, 36), Color.FromArgb(37, 99, 235));
+            Button btnFirewall = CreateFlatButton("🛡 放行局域网防火墙", new Point(22, 365), new Size(230, 36), Color.FromArgb(37, 99, 235));
             btnFirewall.Click += delegate { AddWindowsFirewallRule(); };
             leftPanel.Controls.Add(btnFirewall);
 
-            Button btnOpenWeb = CreateFlatButton("🌐 本机浏览器打开安装页", new Point(22, 405), new Size(230, 30), Color.FromArgb(38, 49, 68));
+            Button btnOpenWeb = CreateFlatButton("🌐 打开本机安装页", new Point(22, 405), new Size(230, 30), Color.FromArgb(38, 49, 68));
             btnOpenWeb.Click += delegate
             {
                 try { Process.Start("http://127.0.0.1:" + _httpPort + "/"); } catch { }
             };
             leftPanel.Controls.Add(btnOpenWeb);
 
-            Button btnPrewarm = CreateFlatButton("🔇 手动空闲预热缩略图 (可暂停)", new Point(22, 440), new Size(230, 30), Color.FromArgb(30, 41, 59));
+            Button btnPrewarm = CreateFlatButton("🔇 手动预热缩略图（可暂停）", new Point(22, 440), new Size(230, 30), Color.FromArgb(30, 41, 59));
             btnPrewarm.Click += delegate
             {
                 ThumbPrewarmer.ToggleManualFullPrewarm();
@@ -145,7 +145,7 @@ namespace LanMediaServer.Ui
             Controls.Add(rightPanel);
 
             Label lblPathsTitle = new Label();
-            lblPathsTitle.Text = "⚡ 电脑快捷访问路径（支持直接拖入文件夹，手机端亦可直接添加）";
+            lblPathsTitle.Text = "⚡ 快捷路径（支持拖入文件夹，手机端也可添加）";
             lblPathsTitle.Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold);
             lblPathsTitle.Location = new Point(16, 14);
             lblPathsTitle.Size = new Size(446, 24);
@@ -161,15 +161,15 @@ namespace LanMediaServer.Ui
             _lstPaths.HorizontalScrollbar = true;
             rightPanel.Controls.Add(_lstPaths);
 
-            Button btnAddDir = CreateFlatButton("＋ 添加电脑目录", new Point(16, 218), new Size(140, 34), Color.FromArgb(14, 165, 233));
+            Button btnAddDir = CreateFlatButton("＋ 添加文件夹", new Point(16, 218), new Size(140, 34), Color.FromArgb(14, 165, 233));
             btnAddDir.Click += OnAddFolderClick;
             rightPanel.Controls.Add(btnAddDir);
 
-            Button btnRemoveDir = CreateFlatButton("移除选中路径", new Point(166, 218), new Size(125, 34), Color.FromArgb(51, 65, 85));
+            Button btnRemoveDir = CreateFlatButton("移除选中", new Point(166, 218), new Size(125, 34), Color.FromArgb(51, 65, 85));
             btnRemoveDir.Click += OnRemoveFolderClick;
             rightPanel.Controls.Add(btnRemoveDir);
 
-            Button btnOpenCache = CreateFlatButton("打开缓存目录", new Point(301, 218), new Size(161, 34), Color.FromArgb(38, 49, 68));
+            Button btnOpenCache = CreateFlatButton("打开缓存文件夹", new Point(301, 218), new Size(161, 34), Color.FromArgb(38, 49, 68));
             btnOpenCache.Click += delegate
             {
                 try { Process.Start("explorer.exe", AppConfig.BaseDataDir); } catch { }
@@ -185,7 +185,7 @@ namespace LanMediaServer.Ui
             rightPanel.Controls.Add(_chkAutoStart);
 
             _chkRestrict = new CheckBox();
-            _chkRestrict.Text = "仅允许访问上方快捷列表目录";
+            _chkRestrict.Text = "仅允许访问快捷路径中的文件夹";
             _chkRestrict.Location = new Point(238, 264);
             _chkRestrict.Size = new Size(225, 26);
             _chkRestrict.Checked = AppConfig.Current.RestrictToQuickPaths;

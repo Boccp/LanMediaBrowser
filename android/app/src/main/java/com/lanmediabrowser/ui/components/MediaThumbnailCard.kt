@@ -69,8 +69,10 @@ import coil.request.ImageRequest
 import com.lanmediabrowser.data.model.MediaItem
 import com.lanmediabrowser.data.model.ViewMode
 import com.lanmediabrowser.ui.theme.BgCard
+import com.lanmediabrowser.ui.theme.DefaultWatchRuby
 import com.lanmediabrowser.ui.theme.Formatters
 import com.lanmediabrowser.ui.theme.GlassTextStyle
+import com.lanmediabrowser.ui.theme.LocalArtTheme
 import com.lanmediabrowser.ui.theme.TextMuted
 import com.lanmediabrowser.ui.theme.TextPrimary
 import com.lanmediabrowser.ui.theme.TextSecondary
@@ -213,7 +215,7 @@ private fun rememberCardGestureModifier(
  */
 object MinimalColorBlockSpec {
     val BaseColdColor = Color(0xFF1C2029)
-    val FullRedColor = WatchRuby
+    val FullRedColor = DefaultWatchRuby
     val DotDimColor = Color(0xFF454D5E)
     val DotBrightColor = Color(0xFFFFFFFF)
 
@@ -227,18 +229,19 @@ object MinimalColorBlockSpec {
         else -> item.watch.watchedRatio.coerceIn(0f, 1f)
     }
 
-    fun computeTileColor(watchedRatio: Float): Color =
-        lerp(BaseColdColor, FullRedColor, watchedRatio.coerceIn(0f, 1f))
+    fun computeTileColor(
+        watchedRatio: Float,
+        baseColor: Color = BaseColdColor,
+        fullColor: Color = FullRedColor
+    ): Color = lerp(baseColor, fullColor, watchedRatio.coerceIn(0f, 1f))
 
-    fun computeCenterDotColor(lastPosRatio: Float): Color =
-        lerp(DotDimColor, DotBrightColor, lastPosRatio.coerceIn(0f, 1f))
+    fun computeCenterDotColor(
+        lastPosRatio: Float,
+        dimColor: Color = DotDimColor,
+        brightColor: Color = DotBrightColor
+    ): Color = lerp(dimColor, brightColor, lastPosRatio.coerceIn(0f, 1f))
 }
 
-/**
- * Ultra-lightweight subordinate completion companion indicator ("小方块完成度附庸指示器") for ALL views:
- * - Uses `drawWithCache` on a single `Spacer` (`0` child layout nodes, `0` clip layers, `<0.002ms` GPU draw).
- * - Encodes both watched completion (redness) and last watched position (center dot brightness) at a glance.
- */
 @Composable
 fun WatchCompletionGlyph(
     watchedRatio: Float,
@@ -246,17 +249,20 @@ fun WatchCompletionGlyph(
     glyphSize: Dp = 11.5.dp,
     modifier: Modifier = Modifier
 ) {
+    val art = LocalArtTheme.current
     val wRatio = watchedRatio.coerceIn(0f, 1f)
     val pRatio = lastPosRatio.coerceIn(0f, 1f)
+    val fill = MinimalColorBlockSpec.computeTileColor(wRatio, art.watchBase, art.watchFull)
+    val dot = MinimalColorBlockSpec.computeCenterDotColor(pRatio, art.watchDotDim, art.watchDotBright)
+    val borderCol = art.rimColor.copy(alpha = if (wRatio > 0.03f) 0.48f else 0.22f)
+    val cornerScale = art.cornerScale
+
     Spacer(
         modifier = modifier
             .size(glyphSize)
             .drawWithCache {
-                val fill = MinimalColorBlockSpec.computeTileColor(wRatio)
-                val dot = MinimalColorBlockSpec.computeCenterDotColor(pRatio)
-                val r = CornerRadius(size.width * 0.28f, size.height * 0.28f)
+                val r = CornerRadius(size.width * 0.28f * cornerScale, size.height * 0.28f * cornerScale)
                 val strokeW = 0.75.dp.toPx()
-                val borderCol = Color.White.copy(alpha = if (wRatio > 0.03f) 0.42f else 0.18f)
                 val dotR = (minOf(size.width, size.height) * 0.17f).coerceAtLeast(1.4.dp.toPx())
                 val center = Offset(size.width * 0.5f, size.height * 0.5f)
                 onDrawBehind {
@@ -285,6 +291,7 @@ fun MinimalColorBlockTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val art = LocalArtTheme.current
     var pressed by remember { mutableStateOf(false) }
     val isPreviewingThis = previewController.activeMediaId == item.id
 
@@ -302,8 +309,8 @@ fun MinimalColorBlockTile(
     val lastPosRatio = remember(item.watch, item.durationMs, item.kind) {
         MinimalColorBlockSpec.computeLastPosRatio(item)
     }
-    val tileFillColor = MinimalColorBlockSpec.computeTileColor(watchedRatio)
-    val centerDotColor = MinimalColorBlockSpec.computeCenterDotColor(lastPosRatio)
+    val tileFillColor = MinimalColorBlockSpec.computeTileColor(watchedRatio, art.watchBase, art.watchFull)
+    val centerDotColor = MinimalColorBlockSpec.computeCenterDotColor(lastPosRatio, art.watchDotDim, art.watchDotBright)
 
     val pulseAlpha = if (isHighlightedLocator) {
         val tr = rememberInfiniteTransition(label = "minLocPulse")
@@ -326,6 +333,13 @@ fun MinimalColorBlockTile(
         onClick = onClick
     )
 
+    val rimColor = when {
+        isHighlightedLocator -> art.watchFull.copy(alpha = pulseAlpha)
+        isPreviewingThis -> art.chromeFg
+        else -> art.rimColor.copy(alpha = 0.20f)
+    }
+    val cornerScale = art.cornerScale
+
     Canvas(
         modifier = modifier
             .fillMaxSize()
@@ -337,7 +351,7 @@ fun MinimalColorBlockTile(
     ) {
         val w = size.width
         val h = size.height
-        val r = CornerRadius(w * 0.25f, h * 0.25f)
+        val r = CornerRadius(w * 0.25f * cornerScale, h * 0.25f * cornerScale)
 
         drawRoundRect(
             color = tileFillColor,
@@ -347,11 +361,6 @@ fun MinimalColorBlockTile(
         )
 
         val rimStroke = 0.85.dp.toPx()
-        val rimColor = when {
-            isHighlightedLocator -> Color.White.copy(alpha = pulseAlpha)
-            isPreviewingThis -> Color.White
-            else -> Color.White.copy(alpha = 0.18f)
-        }
         drawRoundRect(
             color = rimColor,
             topLeft = Offset(rimStroke / 2f, rimStroke / 2f),
@@ -364,7 +373,7 @@ fun MinimalColorBlockTile(
         val dotRadius = (minOf(w, h) * 0.135f).coerceAtLeast(2.4.dp.toPx())
         if (lastPosRatio > 0.18f) {
             drawCircle(
-                color = Color.White.copy(alpha = 0.28f * lastPosRatio),
+                color = centerDotColor.copy(alpha = 0.28f * lastPosRatio),
                 radius = dotRadius * 1.75f,
                 center = center
             )
@@ -434,10 +443,12 @@ fun MediaThumbnailCard(
         onClick = onClick
     )
 
+    val art = LocalArtTheme.current
+    val cs = art.cornerScale
     when (viewMode) {
         // MODE 2: 4-Column Seamless Contact Wall (zero text footer, pure edge-to-edge visual density!)
         ViewMode.SEAMLESS_WALL -> {
-            val wallShape = RoundedCornerShape(4.dp)
+            val wallShape = RoundedCornerShape((4f * cs).coerceAtLeast(0f).dp)
             Box(
                 modifier = modifier
                     .fillMaxSize()
@@ -451,7 +462,7 @@ fun MediaThumbnailCard(
                         if (isPreviewingThis || isHighlightedLocator) {
                             Modifier.border(
                                 1.8.dp,
-                                if (isHighlightedLocator) WatchRuby.copy(alpha = pulseAlpha) else Color.White,
+                                if (isHighlightedLocator) WatchRuby.copy(alpha = pulseAlpha) else art.chromeFg,
                                 wallShape
                             )
                         } else Modifier
@@ -472,14 +483,14 @@ fun MediaThumbnailCard(
 
         // MODE 3: 1-Column Full-Bleed Cinema Immersive Feed (floating caption & completion glyph inside frame!)
         ViewMode.IMMERSIVE_FEED -> {
-            val cinemaShape = RoundedCornerShape(22.dp)
-            val highlightedTitle = remember(item.name, highlightQuery) {
-                buildHighlightedFilename(item.name, highlightQuery)
+            val cinemaShape = RoundedCornerShape((22f * cs).coerceAtLeast(0f).dp)
+            val highlightedTitle = remember(item.name, highlightQuery, art.accentPrimary) {
+                buildHighlightedFilename(item.name, highlightQuery, art.accentPrimary, art.onAccentPrimary)
             }
             val borderCol = when {
                 isHighlightedLocator -> WatchRuby.copy(alpha = pulseAlpha)
-                isPreviewingThis -> Color.White
-                else -> Color.White.copy(alpha = 0.16f)
+                isPreviewingThis -> art.chromeFg
+                else -> art.rimColor.copy(alpha = 0.18f)
             }
             Box(
                 modifier = modifier
@@ -490,7 +501,7 @@ fun MediaThumbnailCard(
                     }
                     .clip(cinemaShape)
                     .background(BgCard)
-                    .border(if (isHighlightedLocator || isPreviewingThis) 1.8.dp else 0.8.dp, borderCol, cinemaShape)
+                    .border((if (isHighlightedLocator || isPreviewingThis) 1.8f else 0.8f * art.borderWeightScale).dp, borderCol, cinemaShape)
                     .then(gestureModifier)
             ) {
                 ThumbnailMediaSurface(
@@ -505,7 +516,7 @@ fun MediaThumbnailCard(
                     suppressCornerDuration = true
                 )
 
-                // Cinema in-frame bottom caption overlay
+                // Cinema in-frame bottom caption overlay (sits over dark bottom vignette -> stays light!)
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -526,7 +537,6 @@ fun MediaThumbnailCard(
                         Text(
                             text = highlightedTitle,
                             color = Color.White,
-                            style = GlassTextStyle,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2,
@@ -540,12 +550,12 @@ fun MediaThumbnailCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (item.isVideo && item.durationMs > 0L) {
-                            Text(Formatters.formatDuration(item.durationMs), color = TextSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                            Text(Formatters.formatDuration(item.durationMs), color = Color(0xDDE2E8F0), fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                         }
                         if (item.width > 0 && item.height > 0) {
-                            Text("${item.width}×${item.height}", color = TextMuted, fontSize = 11.sp)
+                            Text("${item.width}×${item.height}", color = Color(0xAAEDF2F7), fontSize = 11.sp)
                         }
-                        Text(Formatters.formatBytes(item.sizeBytes), color = TextMuted, fontSize = 11.sp)
+                        Text(Formatters.formatBytes(item.sizeBytes), color = Color(0xAAEDF2F7), fontSize = 11.sp)
                     }
                     if (item.isVideo && item.watch != null && (item.watch.intervals.isNotEmpty() || item.watch.lastPosMs > 0L)) {
                         Spacer(Modifier.height(6.dp))
@@ -561,14 +571,14 @@ fun MediaThumbnailCard(
 
         // MODE 4: Structured File Inspector Row
         ViewMode.DETAILED_INSPECTOR -> {
-            val rowShape = RoundedCornerShape(16.dp)
-            val highlightedTitle = remember(item.name, highlightQuery) {
-                buildHighlightedFilename(item.name, highlightQuery)
+            val rowShape = RoundedCornerShape((16f * cs).coerceAtLeast(0f).dp)
+            val highlightedTitle = remember(item.name, highlightQuery, art.accentPrimary) {
+                buildHighlightedFilename(item.name, highlightQuery, art.accentPrimary, art.onAccentPrimary)
             }
             val borderCol = when {
                 isHighlightedLocator -> WatchRuby.copy(alpha = pulseAlpha)
-                isPreviewingThis -> Color.White
-                else -> Color.White.copy(alpha = 0.12f)
+                isPreviewingThis -> art.chromeFg
+                else -> art.rimColor.copy(alpha = 0.16f)
             }
             Row(
                 modifier = modifier
@@ -578,8 +588,8 @@ fun MediaThumbnailCard(
                         scaleY = pressScale
                     }
                     .clip(rowShape)
-                    .background(Color(0xFF11141B))
-                    .border(if (isHighlightedLocator || isPreviewingThis) 1.6.dp else 0.75.dp, borderCol, rowShape)
+                    .background(BgCard)
+                    .border((if (isHighlightedLocator || isPreviewingThis) 1.6f else 0.75f * art.borderWeightScale).dp, borderCol, rowShape)
                     .then(gestureModifier)
                     .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -588,7 +598,7 @@ fun MediaThumbnailCard(
                     modifier = Modifier
                         .width(128.dp)
                         .height(78.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(RoundedCornerShape((11f * cs).coerceAtLeast(0f).dp))
                         .background(Color(0xFF080A0E))
                 ) {
                     ThumbnailMediaSurface(
@@ -656,14 +666,14 @@ fun MediaThumbnailCard(
 
         // MODE 1 (Default): Asymmetric 2-Pane Gallery Card
         else -> {
-            val shape = RoundedCornerShape(16.dp)
-            val highlightedTitle = remember(item.name, highlightQuery) {
-                buildHighlightedFilename(item.name, highlightQuery)
+            val shape = RoundedCornerShape((16f * cs).coerceAtLeast(0f).dp)
+            val highlightedTitle = remember(item.name, highlightQuery, art.accentPrimary) {
+                buildHighlightedFilename(item.name, highlightQuery, art.accentPrimary, art.onAccentPrimary)
             }
             val borderCol = when {
                 isHighlightedLocator -> WatchRuby.copy(alpha = pulseAlpha)
-                isPreviewingThis -> Color.White
-                else -> Color.White.copy(alpha = 0.13f)
+                isPreviewingThis -> art.chromeFg
+                else -> art.rimColor.copy(alpha = 0.16f)
             }
             Column(
                 modifier = modifier
@@ -674,7 +684,7 @@ fun MediaThumbnailCard(
                     }
                     .clip(shape)
                     .background(BgCard)
-                    .border(if (isHighlightedLocator || isPreviewingThis) 1.8.dp else 0.75.dp, borderCol, shape)
+                    .border((if (isHighlightedLocator || isPreviewingThis) 1.8f else 0.75f * art.borderWeightScale).dp, borderCol, shape)
                     .then(gestureModifier)
             ) {
                 Box(
@@ -887,7 +897,12 @@ private fun ThumbnailMediaSurface(
     }
 }
 
-private fun buildHighlightedFilename(name: String, query: String): AnnotatedString {
+private fun buildHighlightedFilename(
+    name: String,
+    query: String,
+    accentBg: Color,
+    accentFg: Color
+): AnnotatedString {
     if (query.isBlank()) return AnnotatedString(name)
     val indices = FuzzyMatcher.computeHighlightIndices(name, query)
     if (indices.isEmpty()) return AnnotatedString(name)
@@ -897,9 +912,9 @@ private fun buildHighlightedFilename(name: String, query: String): AnnotatedStri
             if (idx in name.indices) {
                 addStyle(
                     SpanStyle(
-                        color = Color.White,
+                        color = accentFg,
                         fontWeight = FontWeight.Bold,
-                        background = Color.White.copy(alpha = 0.24f)
+                        background = accentBg.copy(alpha = 0.85f)
                     ),
                     start = idx,
                     end = idx + 1

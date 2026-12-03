@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -52,15 +53,15 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.lanmediabrowser.data.model.ArtStyleMode
+import com.lanmediabrowser.ui.theme.LocalArtTheme
+import com.lanmediabrowser.ui.theme.artThemeFor
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.sin
 
-/**
- * Holds a live GPU-recorded GraphicsLayer of the underlying scrolling content or media stage,
- * synchronized via [frameSignal] so floating Liquid Glass lenses sample the exact current VSYNC frame
- * with ZERO 1-frame lag and ZERO TileMode.CLAMP boundary strobing.
- */
 @Stable
 class LiquidBackdropState(
     val layer: GraphicsLayer
@@ -71,10 +72,6 @@ class LiquidBackdropState(
 
 val LocalLiquidBackdrop = compositionLocalOf<LiquidBackdropState?> { null }
 
-/**
- * Captures this container's rendered content into [backdropState] at zero CPU copy cost.
- * Passing [scrollSignal] keeps all floating glass islands deterministically frame-locked during 120Hz scrolling.
- */
 fun Modifier.recordLiquidBackdrop(
     backdropState: LiquidBackdropState,
     scrollSignal: Float = 0f,
@@ -94,15 +91,6 @@ fun Modifier.recordLiquidBackdrop(
         }
 }
 
-/**
- * Wafer-Thin High-Gloss Optical Liquid Glass AGSL Shader:
- * - Preserves the exact Snell's-law curved bevel refraction (n = 1.42) + RGB chromatic dispersion
- *   (1.14 / 1.00 / 0.86) + 26dp overscan fluid edge pull.
- * - Eliminates wide milky inward white gradients completely: edge grazing falloff is strictly < 2.6dp
- *   with ZERO flat-top plateau, keeping 95%+ of the glass interior wafer-thin and crystal-transparent.
- * - Replaces matte white fog with needle-sharp (~1.1dp) additive specular lip glints at -48 deg (primary catchlight)
- *   and +132 deg (secondary rim bounce) + ultra-subtle diagonal mineral specular sheen for genuine wet glass gloss.
- */
 private const val LIQUID_GLASS_STUDIO_AGSL = """
     uniform shader content;
     uniform float2 uLayerSize;
@@ -127,13 +115,11 @@ private const val LIQUID_GLASS_STUDIO_AGSL = """
         float d = sdRoundRect(p, halfBox, r);
         float insidePx = max(-d, 0.0);
 
-        // Analytical / finite-difference SDF gradient normal
         float eps = 1.25;
         float dx = sdRoundRect(p + float2(eps, 0.0), halfBox, r) - sdRoundRect(p - float2(eps, 0.0), halfBox, r);
         float dy = sdRoundRect(p + float2(0.0, eps), halfBox, r) - sdRoundRect(p - float2(0.0, eps), halfBox, r);
         float2 normal = normalize(float2(dx, dy) + float2(0.00001, 0.00001));
 
-        // Exact Snell's-law bevel profile (n = 1.42) — preserves fluid refractive flow
         float edgeFactor = 0.0;
         if (insidePx < uRefThickness) {
             float xRatio = clamp(1.0 - insidePx / max(uRefThickness, 1.0), 0.0, 1.0);
@@ -143,12 +129,10 @@ private const val LIQUID_GLASS_STUDIO_AGSL = """
             edgeFactor = -tan(thetaT - thetaI);
         }
 
-        // Sample into the overscan-padded texture so refracted rays pull real surrounding content!
         float2 baseShift = -normal * edgeFactor * uRefPull;
         float2 minBound = float2(1.0, 1.0);
         float2 maxBound = max(uLayerSize - float2(1.0, 1.0), minBound);
 
-        // Chromatic dispersion (N_R=0.98, N_G=1.00, N_B=1.02 -> ±14% shift delta)
         float2 uvR = clamp(fragCoord + baseShift * 1.14, minBound, maxBound);
         float2 uvG = clamp(fragCoord + baseShift * 1.00, minBound, maxBound);
         float2 uvB = clamp(fragCoord + baseShift * 0.86, minBound, maxBound);
@@ -159,21 +143,17 @@ private const val LIQUID_GLASS_STUDIO_AGSL = """
         col.b = content.eval(uvB).b;
         col.a = 1.0;
 
-        // Wafer-thin optical tint (leaves color vibrancy intact without milky thickness)
         col.rgb = mix(col.rgb, half3(uTint.rgb), half(uTint.a));
 
-        // Tight <2.6dp grazing whisper with ZERO interior white fog plateau
         float rimRatio = clamp(1.0 - insidePx / max(uFresnelRange, 1.0), 0.0, 1.0);
         float fresnelWhisper = pow(rimRatio, 4.8) * 0.038;
 
-        // Needle-sharp (~1.1dp) wet specular lip glint: -48 deg primary catchlight + +132 deg rim bounce
         float crestDist = (insidePx - 1.35) / 1.65;
         float lipCrest = exp(-crestDist * crestDist);
         float primaryCatch = pow(max(dot(normal, float2(-0.6691, -0.7431)), 0.0), 4.6);
         float secondaryCatch = pow(max(dot(normal, float2(0.6691, 0.7431)), 0.0), 6.2) * 0.62;
         float specularLip = lipCrest * (primaryCatch + secondaryCatch) * uGlareFactor;
 
-        // Subtle razor-clean diagonal mineral surface luster (adds wet polish without whitening the body)
         float2 boxUv = p / max(uBoxSize, float2(1.0, 1.0));
         float diagPlane = boxUv.x * 0.58 + boxUv.y * 0.81;
         float mineralLuster = exp(-pow((diagPlane + 0.24) * 5.8, 2.0)) * 0.026;
@@ -185,12 +165,6 @@ private const val LIQUID_GLASS_STUDIO_AGSL = """
     }
 """
 
-/**
- * Wafer-Thin High-Gloss Optical Liquid Glass container:
- * - Automatically scales [refractionThickness] proportionally on small 28–34dp filter pills (`仅视频`, `仅图片`, etc.)
- *   so compact capsules exhibit crisp water-droplet refraction without swallowing their flat optical center.
- * - Uses ultra-light micro-blur (`1.35.dp`) and sheer `0.065f` tint for razor-thin crystal luster.
- */
 @Composable
 fun LiquidGlassSurface(
     modifier: Modifier = Modifier,
@@ -198,29 +172,37 @@ fun LiquidGlassSurface(
     blurRadius: Dp = 1.35.dp,
     refractionThickness: Dp = 19.dp,
     refractionStrength: Dp = 42.dp,
-    tintColor: Color = Color(0xFF07090E),
-    tintAlpha: Float = 0.065f,
+    tintColor: Color? = null,
+    tintAlpha: Float = -1f,
     borderBoost: Float = 1.0f,
     shadowElevation: Dp = 6.dp,
+    forceCinemaDark: Boolean = false,
     backdrop: LiquidBackdropState? = LocalLiquidBackdrop.current,
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val activeArt = if (forceCinemaDark) remember { artThemeFor(ArtStyleMode.OBSIDIAN_CRYSTAL) } else LocalArtTheme.current
     val density = LocalDensity.current
-    val shape = RoundedCornerShape(cornerRadius)
+
+    val scaledRadiusDp = (cornerRadius.value * activeArt.cornerScale).coerceAtLeast(0f).dp
+    val shape = RoundedCornerShape(scaledRadiusDp)
     var boxPosInRoot by remember { mutableStateOf(Offset.Zero) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
 
-    val cornerPx = with(density) { cornerRadius.toPx() }
+    val cornerPx = with(density) { scaledRadiusDp.toPx() }
     val effectiveBlurDp = if (blurRadius > 5.dp) 1.8.dp else blurRadius
-    val effectiveTintAlpha = tintAlpha.coerceIn(0f, 0.22f)
+
+    val resolvedTintColor = tintColor ?: activeArt.glassTint
+    val resolvedTintAlpha = when {
+        tintAlpha >= 0f -> if (activeArt.isLight) (tintAlpha + 0.44f).coerceIn(0.42f, 0.82f) else tintAlpha.coerceIn(0f, 0.56f)
+        else -> activeArt.glassDefaultAlpha
+    }
 
     val blurPx = with(density) { effectiveBlurDp.toPx() }
     val requestedRefThickPx = with(density) { refractionThickness.toPx() }
     val requestedRefPullPx = with(density) {
         (if (refractionStrength < 18.dp) 34.dp else refractionStrength).toPx()
     }
-    // Tight <2.8dp Fresnel edge so there is NEVER a wide white gradient band inside the glass!
     val fresnelRangePx = with(density) { 2.7.dp.toPx() }
     val bleedPx = with(density) { 26.dp.roundToPx() }
 
@@ -236,14 +218,13 @@ fun LiquidGlassSurface(
         requestedRefThickPx,
         requestedRefPullPx,
         fresnelRangePx,
-        tintColor,
-        effectiveTintAlpha,
+        resolvedTintColor,
+        resolvedTintAlpha,
         borderBoost
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && boxSize.width > 4 && boxSize.height > 4) {
             runCatching {
                 val minDim = min(boxSize.width, boxSize.height).toFloat()
-                // Proportional bevel scaling so 30dp filter pills get crisp curved rim refraction while keeping a clear center
                 val adaptiveRefThick = min(requestedRefThickPx, minDim * 0.42f).coerceAtLeast(6f)
                 val adaptiveRefPull = requestedRefPullPx * (adaptiveRefThick / requestedRefThickPx.coerceAtLeast(1f)).coerceIn(0.62f, 1.0f)
 
@@ -255,7 +236,7 @@ fun LiquidGlassSurface(
                     setFloatUniform("uRefPull", adaptiveRefPull)
                     setFloatUniform("uFresnelRange", fresnelRangePx)
                     setFloatUniform("uGlareFactor", (0.76f * borderBoost).coerceIn(0.30f, 1.15f))
-                    setFloatUniform("uTint", tintColor.red, tintColor.green, tintColor.blue, effectiveTintAlpha)
+                    setFloatUniform("uTint", resolvedTintColor.red, resolvedTintColor.green, resolvedTintColor.blue, resolvedTintAlpha)
                 }
                 val glass = AndroidRenderEffect.createRuntimeShaderEffect(shader, "content")
                 if (blurPx >= 0.6f) {
@@ -274,6 +255,8 @@ fun LiquidGlassSurface(
         }
     }
 
+    val effectiveShadow = if (activeArt.mode == ArtStyleMode.SWISS_INTERNATIONAL || activeArt.mode == ArtStyleMode.CONSTRUCTIVISM) 0.dp else shadowElevation
+
     Box(
         contentAlignment = contentAlignment,
         modifier = modifier
@@ -282,18 +265,17 @@ fun LiquidGlassSurface(
                 boxSize = coords.size
             }
             .then(
-                if (shadowElevation > 0.dp) {
+                if (effectiveShadow > 0.dp) {
                     Modifier.shadow(
-                        elevation = shadowElevation,
+                        elevation = effectiveShadow,
                         shape = shape,
-                        ambientColor = Color.Black.copy(alpha = 0.22f),
-                        spotColor = Color.Black.copy(alpha = 0.34f)
+                        ambientColor = Color.Black.copy(alpha = if (activeArt.isLight) 0.08f else 0.22f),
+                        spotColor = Color.Black.copy(alpha = if (activeArt.isLight) 0.14f else 0.34f)
                     )
                 } else Modifier
             )
             .clip(shape)
     ) {
-        // Layer 1: Overscan-padded GPU Refracted Backdrop (zero boundary CLAMP flicker + true edge lens pull!)
         if (backdrop != null && composeRenderEffect != null && boxSize.width > 0 && boxSize.height > 0) {
             Box(
                 modifier = Modifier
@@ -324,35 +306,46 @@ fun LiquidGlassSurface(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(tintColor.copy(alpha = (effectiveTintAlpha + 0.18f).coerceAtMost(0.42f)))
+                        .background(resolvedTintColor.copy(alpha = (resolvedTintAlpha + 0.18f).coerceAtMost(0.86f)))
                 )
             }
         } else {
-            // Standalone wafer-thin obsidian crystal when no live backdrop is provided (zero wide white fog!)
+            val fallbackAlpha = if (activeArt.isLight) 0.88f else (resolvedTintAlpha + 0.32f).coerceIn(0.30f, 0.62f)
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(Color(0xFF080A10).copy(alpha = (effectiveTintAlpha + 0.32f).coerceIn(0.28f, 0.52f)))
+                    .background(resolvedTintColor.copy(alpha = fallbackAlpha))
             )
         }
 
-        // Layer 2: Razor-thin (0.68dp) High-Contrast Specular Catchlight Hairline
-        // Concentrated bright specular glint on -45°/+135° corners, near-invisible along flat spans so glass looks paper-thin!
+        val rimBase = activeArt.rimColor
+        val strokeScale = activeArt.borderWeightScale
+        val isLightMode = activeArt.isLight
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .drawBehind {
-                    val strokePx = 0.68.dp.toPx()
+                    val strokePx = (0.68f * strokeScale).dp.toPx()
                     val r = CornerRadius(cornerPx, cornerPx)
-                    val rimBrush = Brush.linearGradient(
-                        0.00f to Color.White.copy(alpha = (0.86f * borderBoost).coerceAtMost(0.98f)),
-                        0.13f to Color.White.copy(alpha = (0.16f * borderBoost).coerceAtMost(0.42f)),
-                        0.50f to Color.White.copy(alpha = (0.04f * borderBoost).coerceAtMost(0.16f)),
-                        0.87f to Color.White.copy(alpha = (0.14f * borderBoost).coerceAtMost(0.38f)),
-                        1.00f to Color.White.copy(alpha = (0.60f * borderBoost).coerceAtMost(0.92f)),
-                        start = Offset.Zero,
-                        end = Offset(size.width, size.height)
-                    )
+                    val rimBrush = if (isLightMode) {
+                        Brush.linearGradient(
+                            0.00f to rimBase.copy(alpha = (0.32f * borderBoost).coerceAtMost(0.75f)),
+                            0.50f to rimBase.copy(alpha = (0.14f * borderBoost).coerceAtMost(0.42f)),
+                            1.00f to rimBase.copy(alpha = (0.26f * borderBoost).coerceAtMost(0.65f)),
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height)
+                        )
+                    } else {
+                        Brush.linearGradient(
+                            0.00f to rimBase.copy(alpha = (0.86f * borderBoost).coerceAtMost(0.98f)),
+                            0.13f to rimBase.copy(alpha = (0.16f * borderBoost).coerceAtMost(0.42f)),
+                            0.50f to rimBase.copy(alpha = (0.04f * borderBoost).coerceAtMost(0.16f)),
+                            0.87f to rimBase.copy(alpha = (0.14f * borderBoost).coerceAtMost(0.38f)),
+                            1.00f to rimBase.copy(alpha = (0.60f * borderBoost).coerceAtMost(0.92f)),
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height)
+                        )
+                    }
                     drawRoundRect(
                         brush = rimBrush,
                         topLeft = Offset(strokePx / 2f, strokePx / 2f),
@@ -370,12 +363,6 @@ fun LiquidGlassSurface(
     }
 }
 
-/**
- * Tactile spring clickable modifier with:
- * 1) Strict ACTION_CANCEL / System Edge-Back rejection (`changedToUp()` required — swiping Android's
- *    side-screen back gesture NEVER triggers an accidental click on edge buttons/cards!)
- * 2) Fling-catch & parent scroll-offset delta cancellation (`0ms` intentional tap latency).
- */
 @Composable
 fun Modifier.tactileGlassClickable(
     enabled: Boolean = true,
@@ -447,31 +434,166 @@ fun Modifier.tactileGlassClickable(
 }
 
 /**
- * Restrained, architectural obsidian spatial canvas:
- * Deep OLED obsidian (#06070A) with ultra-subtle precision optical horizon light so media colors stay 100% pure
- * while providing subtle directional luminance for Liquid Glass refraction when empty areas pass underneath.
+ * Procedural Art-Historical Spatial Canvas adapting to all 9 ArtStyleModes.
  */
 @Composable
 fun Ios26SpatialBackground(modifier: Modifier = Modifier) {
+    val art = LocalArtTheme.current
     Canvas(modifier = modifier.fillMaxSize()) {
-        drawRect(Color(0xFF06070A))
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0x12F8FAFC), Color(0x06CBD5E1), Color.Transparent),
-                center = Offset(size.width * 0.22f, size.height * 0.04f),
-                radius = size.width * 0.92f
-            ),
-            center = Offset(size.width * 0.22f, size.height * 0.04f),
-            radius = size.width * 0.92f
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0x0CE2E8F0), Color.Transparent),
-                center = Offset(size.width * 0.85f, size.height * 0.78f),
-                radius = size.width * 0.75f
-            ),
-            center = Offset(size.width * 0.85f, size.height * 0.78f),
-            radius = size.width * 0.75f
-        )
+        val w = size.width
+        val h = size.height
+        drawRect(art.canvasBg)
+
+        when (art.mode) {
+            ArtStyleMode.OBSIDIAN_CRYSTAL -> {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x12F8FAFC), Color(0x06CBD5E1), Color.Transparent),
+                        center = Offset(w * 0.22f, h * 0.04f),
+                        radius = w * 0.92f
+                    ),
+                    center = Offset(w * 0.22f, h * 0.04f),
+                    radius = w * 0.92f
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x0CE2E8F0), Color.Transparent),
+                        center = Offset(w * 0.85f, h * 0.78f),
+                        radius = w * 0.75f
+                    ),
+                    center = Offset(w * 0.85f, h * 0.78f),
+                    radius = w * 0.75f
+                )
+            }
+
+            ArtStyleMode.RADIANT_WHITE -> {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White, Color.Transparent),
+                        center = Offset(w * 0.5f, 0f),
+                        radius = w * 1.1f
+                    ),
+                    center = Offset(w * 0.5f, 0f),
+                    radius = w * 1.1f
+                )
+            }
+
+            ArtStyleMode.SOCIALIST_REALISM -> {
+                // Dignified classical morning sun-rays + double vermilion/brass architectural framing hairlines
+                val sunOrigin = Offset(w * 0.5f, h * 0.08f)
+                for (i in -4..4) {
+                    val rad = Math.toRadians((90.0 + i * 16.0))
+                    val end = Offset(
+                        sunOrigin.x + (cos(rad) * h * 1.2).toFloat(),
+                        sunOrigin.y + (sin(rad) * h * 1.2).toFloat()
+                    )
+                    drawLine(
+                        color = Color(0x12B7872E),
+                        start = sunOrigin,
+                        end = end,
+                        strokeWidth = 18.dp.toPx()
+                    )
+                }
+                val m = 8.dp.toPx()
+                drawRect(
+                    color = Color(0x2EA81C1C),
+                    topLeft = Offset(m, m),
+                    size = Size((w - m * 2).coerceAtLeast(1f), (h - m * 2).coerceAtLeast(1f)),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+
+            ArtStyleMode.SWISS_INTERNATIONAL -> {
+                // Josef Müller-Brockmann modular typographic column & baseline hairlines
+                val gridCol = Color(0x120D0D0D)
+                val cols = 6
+                val colW = w / cols
+                for (c in 1 until cols) {
+                    drawLine(gridCol, Offset(c * colW, 0f), Offset(c * colW, h), strokeWidth = 0.6.dp.toPx())
+                }
+                val stepY = 72.dp.toPx().coerceAtLeast(24f)
+                var y = stepY
+                while (y < h) {
+                    drawLine(gridCol, Offset(0f, y), Offset(w, y), strokeWidth = 0.6.dp.toPx())
+                    y += stepY
+                }
+            }
+
+            ArtStyleMode.GENTLE_EYECARE -> {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x143E6B50), Color.Transparent),
+                        center = Offset(w * 0.8f, h * 0.12f),
+                        radius = w * 0.85f
+                    ),
+                    center = Offset(w * 0.8f, h * 0.12f),
+                    radius = w * 0.85f
+                )
+            }
+
+            ArtStyleMode.HUB_STYLE -> {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x14FF9900), Color.Transparent),
+                        center = Offset(w * 0.5f, 0f),
+                        radius = w * 0.9f
+                    ),
+                    center = Offset(w * 0.5f, 0f),
+                    radius = w * 0.9f
+                )
+            }
+
+            ArtStyleMode.CONSTRUCTIVISM -> {
+                // El Lissitzky "Red Wedge" & Rodchenko dynamic diagonal structural drafting axes
+                val wedge = Path().apply {
+                    moveTo(w * 1.05f, h * 0.12f)
+                    lineTo(w * 0.42f, h * 0.34f)
+                    lineTo(w * 0.88f, h * 0.44f)
+                    close()
+                }
+                drawPath(wedge, Color(0x22D9251D))
+                drawLine(
+                    color = Color(0x1AEFE9DC),
+                    start = Offset(0f, h * 0.48f),
+                    end = Offset(w, h * 0.18f),
+                    strokeWidth = 1.2.dp.toPx()
+                )
+                drawLine(
+                    color = Color(0x26D9251D),
+                    start = Offset(w * 0.12f, 0f),
+                    end = Offset(w * 0.72f, h),
+                    strokeWidth = 0.9.dp.toPx()
+                )
+            }
+
+            ArtStyleMode.MUTED_ASH -> {
+                // Intentionally flat, zero-glare darkroom neutral calibration field
+            }
+
+            ArtStyleMode.REFLECTION -> {
+                // Silvered dark horizon line + subtle inverted water-mirror ripple bands
+                val horizonY = h * 0.38f
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color(0x2ECBD5E1), Color.Transparent)
+                    ),
+                    start = Offset(0f, horizonY),
+                    end = Offset(w, horizonY),
+                    strokeWidth = 0.8.dp.toPx()
+                )
+                for (k in 1..5) {
+                    val ry = horizonY + k * k * 14.dp.toPx()
+                    if (ry < h) {
+                        val span = w * (0.35f - k * 0.045f).coerceAtLeast(0.08f)
+                        drawLine(
+                            color = Color(0x1494A3B8),
+                            start = Offset(w * 0.5f - span, ry),
+                            end = Offset(w * 0.5f + span, ry),
+                            strokeWidth = 0.7.dp.toPx()
+                        )
+                    }
+                }
+            }
+        }
     }
 }

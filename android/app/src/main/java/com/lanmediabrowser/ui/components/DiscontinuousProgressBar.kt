@@ -13,15 +13,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lanmediabrowser.data.model.WatchProgress
-import com.lanmediabrowser.ui.theme.WatchRuby
+import com.lanmediabrowser.ui.theme.LocalArtTheme
 import kotlin.math.max
 
-/**
- * Renders a restrained, unified discontinuous multi-segment watch progress bar:
- * - Unwatched skipped intervals remain dark translucent gaps
- * - Watched segments linearly warm from crisp silver-white toward WatchRuby as completion grows
- * - A crisp white playhead dot marks where the user last stopped (lastPosMs)
- */
 @Composable
 fun DiscontinuousProgressBar(
     watch: WatchProgress?,
@@ -33,8 +27,10 @@ fun DiscontinuousProgressBar(
 ) {
     if (watch == null || (watch.intervals.isEmpty() && watch.lastPosMs <= 0L)) return
 
+    val art = LocalArtTheme.current
     val ratio = watch.watchedRatio.coerceIn(0f, 1f)
-    val activeColor = lerp(Color(0xFFD8E0EC), WatchRuby, (ratio * 0.85f).coerceIn(0f, 1f))
+    val activeColor = lerp(Color(0xFFE2E8F0), art.watchFull, (ratio * 0.88f + 0.12f).coerceIn(0f, 1f))
+    val cornerScale = art.cornerScale
 
     Canvas(
         modifier = modifier
@@ -45,7 +41,8 @@ fun DiscontinuousProgressBar(
         val h = size.height
         if (w <= 1f || h <= 0.5f) return@Canvas
 
-        val radius = CornerRadius(h / 2f, h / 2f)
+        val rVal = (h / 2f) * cornerScale
+        val radius = CornerRadius(rVal, rVal)
 
         drawRoundRect(
             color = trackColor,

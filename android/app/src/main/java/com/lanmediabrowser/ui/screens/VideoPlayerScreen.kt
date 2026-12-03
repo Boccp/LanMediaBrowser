@@ -90,6 +90,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -105,6 +106,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -152,7 +154,7 @@ import com.lanmediabrowser.ui.glass.obsidianSpecularCard
 import com.lanmediabrowser.ui.glass.recordLiquidBackdrop
 import com.lanmediabrowser.ui.glass.tactileGlassClickable
 import com.lanmediabrowser.ui.theme.Formatters
-import com.lanmediabrowser.ui.theme.GlassTextStyle
+import com.lanmediabrowser.ui.theme.LocalArtTheme
 import com.lanmediabrowser.ui.theme.TextMuted
 import com.lanmediabrowser.ui.theme.TextPrimary
 import com.lanmediabrowser.ui.theme.TextSecondary
@@ -165,6 +167,16 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+private val CinemaStageSub = Color(0xBDEDF2F7)
+private val CinemaStageMuted = Color(0x6E94A3B8)
+private val CinemaTextStyle = TextStyle(
+    shadow = Shadow(
+        color = Color(0xAD000000),
+        offset = Offset(0f, 1f),
+        blurRadius = 4f
+    )
+)
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -847,11 +859,11 @@ fun VideoPlayerScreen(
                     .statusBarsPadding()
                     .padding(top = 18.dp)
             ) {
-                LiquidGlassSurface(cornerRadius = 99.dp) {
+                LiquidGlassSurface(cornerRadius = 99.dp, forceCinemaDark = true) {
                     Text(
-                        text = "${settings.longPressSpeedBoost}x 倍速快进中",
+                        text = "${settings.longPressSpeedBoost}x 倍速",
                         color = Color.White,
-                        style = GlassTextStyle,
+                        style = CinemaTextStyle,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -863,6 +875,7 @@ fun VideoPlayerScreen(
             if (abs(videoZoom - 1f) > 0.04f && !uiLocked) {
                 LiquidGlassSurface(
                     cornerRadius = 99.dp,
+                    forceCinemaDark = true,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
@@ -875,7 +888,7 @@ fun VideoPlayerScreen(
                     Text(
                         text = "缩放 ${String.format("%.1fx", videoZoom)} · 复位",
                         color = Color.White,
-                        style = GlassTextStyle,
+                        style = CinemaTextStyle,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
@@ -890,7 +903,7 @@ fun VideoPlayerScreen(
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.Center)
             ) {
-                LiquidGlassSurface(cornerRadius = 20.dp, tintAlpha = 0.20f) {
+                LiquidGlassSurface(cornerRadius = 20.dp, tintAlpha = 0.20f, forceCinemaDark = true) {
                     Row(
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -902,7 +915,7 @@ fun VideoPlayerScreen(
                             Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text(gestureHudText ?: "", color = Color.White, style = GlassTextStyle, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text(gestureHudText ?: "", color = Color.White, style = CinemaTextStyle, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -945,6 +958,7 @@ fun VideoPlayerScreen(
             if (uiLocked && showControls) {
                 LiquidGlassSurface(
                     cornerRadius = 99.dp,
+                    forceCinemaDark = true,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .padding(start = 24.dp)
@@ -975,6 +989,7 @@ fun VideoPlayerScreen(
                     ) {
                         LiquidGlassSurface(
                             cornerRadius = 99.dp,
+                            forceCinemaDark = true,
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(44.dp)
@@ -985,13 +1000,14 @@ fun VideoPlayerScreen(
 
                         LiquidGlassSurface(
                             cornerRadius = 22.dp,
+                            forceCinemaDark = true,
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)) {
                                 Text(
                                     text = currentMedia.name,
                                     color = Color.White,
-                                    style = GlassTextStyle,
+                                    style = CinemaTextStyle,
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
@@ -1002,11 +1018,11 @@ fun VideoPlayerScreen(
                                     if (currentMedia.width > 0 && currentMedia.height > 0) add("${currentMedia.width}×${currentMedia.height}")
                                     add(Formatters.formatBytes(currentMedia.sizeBytes))
                                 }.joinToString(" · ")
-                                Text(text = infoParts, color = TextSecondary, style = GlassTextStyle, fontSize = 10.5.sp, maxLines = 1)
+                                Text(text = infoParts, color = CinemaStageSub, style = CinemaTextStyle, fontSize = 10.5.sp, maxLines = 1)
                             }
                         }
 
-                        LiquidGlassSurface(cornerRadius = 99.dp) {
+                        LiquidGlassSurface(cornerRadius = 99.dp, forceCinemaDark = true) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -1070,6 +1086,7 @@ fun VideoPlayerScreen(
                         tintAlpha = 0.18f,
                         borderBoost = 1.08f,
                         shadowElevation = 16.dp,
+                        forceCinemaDark = true,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
@@ -1088,7 +1105,7 @@ fun VideoPlayerScreen(
                                 Text(
                                     text = Formatters.formatDuration(if (isScrubbing) scrubTargetMs else positionMs),
                                     color = Color.White,
-                                    style = GlassTextStyle,
+                                    style = CinemaTextStyle,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -1130,8 +1147,8 @@ fun VideoPlayerScreen(
                                 Spacer(Modifier.width(10.dp))
                                 Text(
                                     text = Formatters.formatDuration(durationMs),
-                                    color = TextSecondary,
-                                    style = GlassTextStyle,
+                                    color = CinemaStageSub,
+                                    style = CinemaTextStyle,
                                     fontSize = 12.sp
                                 )
                             }
@@ -1154,8 +1171,8 @@ fun VideoPlayerScreen(
                                     ) {
                                         Icon(
                                             Icons.Rounded.SkipPrevious,
-                                            contentDescription = "上一集",
-                                            tint = if (currentIndex > 0) Color.White else TextMuted
+                                            contentDescription = "上一个",
+                                            tint = if (currentIndex > 0) Color.White else CinemaStageMuted
                                         )
                                     }
 
@@ -1208,8 +1225,8 @@ fun VideoPlayerScreen(
                                     ) {
                                         Icon(
                                             Icons.Rounded.SkipNext,
-                                            contentDescription = "下一集",
-                                            tint = if (currentIndex < playlist.size - 1) Color.White else TextMuted
+                                            contentDescription = "下一个",
+                                            tint = if (currentIndex < playlist.size - 1) Color.White else CinemaStageMuted
                                         )
                                     }
                                 }
@@ -1445,7 +1462,8 @@ private fun HighPerfTimelineScrubber(
         val totalWatchedRatio = remember(watchedIntervals) {
             watchedIntervals.fold(0f) { acc, iv -> acc + (iv.end - iv.start).coerceAtLeast(0f) }.coerceIn(0f, 1f)
         }
-        val intervalTint = lerp(Color(0x99CBD5E1), WatchRuby.copy(alpha = 0.78f), totalWatchedRatio)
+        val watchCol = WatchRuby
+        val intervalTint = lerp(Color(0x99CBD5E1), watchCol.copy(alpha = 0.78f), totalWatchedRatio)
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
@@ -1492,11 +1510,11 @@ private fun HighPerfTimelineScrubber(
 
                 pointAMs?.let { a ->
                     val ax = (a.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) * w
-                    drawLine(WatchRuby, Offset(ax, cy - 9.dp.toPx()), Offset(ax, cy + 9.dp.toPx()), strokeWidth = 2.dp.toPx())
+                    drawLine(watchCol, Offset(ax, cy - 9.dp.toPx()), Offset(ax, cy + 9.dp.toPx()), strokeWidth = 2.dp.toPx())
                 }
                 pointBMs?.let { b ->
                     val bx = (b.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) * w
-                    drawLine(WatchRuby, Offset(bx, cy - 9.dp.toPx()), Offset(bx, cy + 9.dp.toPx()), strokeWidth = 2.dp.toPx())
+                    drawLine(watchCol, Offset(bx, cy - 9.dp.toPx()), Offset(bx, cy + 9.dp.toPx()), strokeWidth = 2.dp.toPx())
                 }
 
                 drawCircle(
@@ -1528,6 +1546,7 @@ private fun TimelineTargetPreviewCard(
         cornerRadius = 20.dp,
         tintAlpha = 0.24f,
         shadowElevation = 16.dp,
+        forceCinemaDark = true,
         modifier = modifier
     ) {
         Column(
@@ -1583,7 +1602,7 @@ private fun TimelineTargetPreviewCard(
                     }
 
                     else -> {
-                        Text("提取目标帧...", color = TextMuted, fontSize = 11.sp)
+                        Text("提取帧...", color = CinemaStageMuted, fontSize = 11.sp)
                     }
                 }
             }
@@ -1597,21 +1616,21 @@ private fun TimelineTargetPreviewCard(
                 Text(
                     text = Formatters.formatDuration(targetMs),
                     color = Color.White,
-                    style = GlassTextStyle,
+                    style = CinemaTextStyle,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "($deltaStr)",
-                    color = TextSecondary,
-                    style = GlassTextStyle,
+                    color = CinemaStageSub,
+                    style = CinemaTextStyle,
                     fontSize = 11.sp
                 )
                 if (precisionGear < 0.99f) {
                     Text(
                         text = if (precisionGear <= 0.1f) "逐秒精调" else "精细微调",
                         color = Color.White,
-                        style = GlassTextStyle,
+                        style = CinemaTextStyle,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -1628,9 +1647,28 @@ private fun PlayerGlassPill(
     isScrolling: (() -> Boolean)? = null,
     onClick: () -> Unit
 ) {
+    val art = LocalArtTheme.current
+    val shape = RoundedCornerShape((99f * art.cornerScale).dp)
+    val bg = when {
+        active && art.mode == com.lanmediabrowser.data.model.ArtStyleMode.HUB_STYLE -> art.accentPrimary
+        active -> Color.White.copy(alpha = 0.22f)
+        else -> Color.White.copy(alpha = 0.08f)
+    }
+    val borderCol = when {
+        active && art.mode == com.lanmediabrowser.data.model.ArtStyleMode.HUB_STYLE -> art.accentPrimary
+        active -> Color.White.copy(alpha = 0.56f)
+        else -> Color.White.copy(alpha = 0.22f)
+    }
+    val fg = if (active && art.mode == com.lanmediabrowser.data.model.ArtStyleMode.HUB_STYLE) {
+        art.onAccentPrimary
+    } else {
+        Color.White
+    }
     Box(
         modifier = Modifier
-            .obsidianSpecularCard(cornerRadius = 99.dp, selected = active, fillAlpha = if (active) 0.22f else 0.08f)
+            .clip(shape)
+            .background(bg)
+            .border(0.75.dp, borderCol, shape)
             .tactileGlassClickable(
                 isParentScrollingProvider = isScrolling,
                 onClick = onClick
@@ -1639,8 +1677,8 @@ private fun PlayerGlassPill(
     ) {
         Text(
             text = text,
-            color = Color.White,
-            style = GlassTextStyle,
+            color = fg,
+            style = if (fg == Color.White) CinemaTextStyle else TextStyle.Default,
             fontSize = 11.5.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
         )
@@ -1663,7 +1701,7 @@ private fun PlayerSpeedSheet(
                 .navigationBarsPadding()
                 .padding(horizontal = 18.dp, vertical = 6.dp)
         ) {
-            SheetGlassHeader(title = "播放倍速与长按加速", onClose = onDismiss)
+            SheetGlassHeader(title = "播放倍速", onClose = onDismiss)
             Spacer(Modifier.height(6.dp))
             val sScroll = rememberScrollState()
             Row(
@@ -1681,12 +1719,12 @@ private fun PlayerSpeedSheet(
             }
 
             Spacer(Modifier.height(18.dp))
-            Text("长按画面倍速档位（长期记忆）", color = TextSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+            Text("长按画面加速", color = TextSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(1.5f, 2.0f, 2.5f, 3.0f).forEach { b ->
                     SpatialChoicePill(
-                        text = "长按 ${b}x",
+                        text = "${b}x",
                         selected = longPressBoost == b,
                         onClick = { onSelectLongPressBoost(b) }
                     )
@@ -1716,7 +1754,7 @@ private fun TrackSelectorSheet(
                 .padding(horizontal = 18.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            SheetGlassHeader(title = "音轨与字幕切换", subtitle = "自动匹配同目录外挂 SRT / ASS / VTT 字幕", onClose = onDismiss)
+            SheetGlassHeader(title = "音轨与字幕", subtitle = "自动匹配同文件夹外挂 SRT / ASS / VTT", onClose = onDismiss)
 
             Text("音轨 (${audioGroups.size})", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
             if (audioGroups.isEmpty()) {

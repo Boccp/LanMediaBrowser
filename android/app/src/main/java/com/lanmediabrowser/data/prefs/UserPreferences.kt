@@ -1,6 +1,7 @@
 package com.lanmediabrowser.data.prefs
 
 import android.content.Context
+import com.lanmediabrowser.data.model.ArtStyleMode
 import com.lanmediabrowser.data.model.ConnectionMode
 import com.lanmediabrowser.data.model.LongTermBrowserSettings
 import com.lanmediabrowser.data.model.PlaybackEndMode
@@ -27,6 +28,7 @@ class UserPreferences(context: Context) {
         } else rawNext
         _settings.value = next
         sp.edit()
+            .putString("art_style", next.artStyle.name)
             .putString("view_mode", next.viewMode.name)
             .putString("last_non_minimal_view", next.lastNonMinimalViewMode.name)
             .putFloat("primary_pane_ratio", next.primaryPaneRatio.coerceIn(0.53f, 0.72f))
@@ -63,7 +65,12 @@ class UserPreferences(context: Context) {
             PlaybackEndMode.valueOf(sp.getString("playback_end_mode", PlaybackEndMode.PAUSE_AT_END.name)!!)
         }.getOrDefault(PlaybackEndMode.PAUSE_AT_END)
 
+        val art = runCatching {
+            ArtStyleMode.valueOf(sp.getString("art_style", ArtStyleMode.OBSIDIAN_CRYSTAL.name)!!)
+        }.getOrDefault(ArtStyleMode.OBSIDIAN_CRYSTAL)
+
         return LongTermBrowserSettings(
+            artStyle = art,
             viewMode = vm,
             lastNonMinimalViewMode = nonMin,
             primaryPaneRatio = sp.getFloat("primary_pane_ratio", 0.61f).coerceIn(0.53f, 0.72f),

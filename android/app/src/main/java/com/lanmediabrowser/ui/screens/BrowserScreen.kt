@@ -87,11 +87,13 @@ import com.lanmediabrowser.ui.glass.Ios26SpatialBackground
 import com.lanmediabrowser.ui.glass.LiquidBackdropState
 import com.lanmediabrowser.ui.glass.LiquidGlassSurface
 import com.lanmediabrowser.ui.glass.LocalLiquidBackdrop
+import com.lanmediabrowser.ui.glass.SpatialSecondaryButton
 import com.lanmediabrowser.ui.glass.obsidianSpecularCard
 import com.lanmediabrowser.ui.glass.recordLiquidBackdrop
 import com.lanmediabrowser.ui.glass.tactileGlassClickable
 import com.lanmediabrowser.ui.theme.Formatters
 import com.lanmediabrowser.ui.theme.GlassTextStyle
+import com.lanmediabrowser.ui.theme.LocalArtTheme
 import com.lanmediabrowser.ui.theme.TextMuted
 import com.lanmediabrowser.ui.theme.TextPrimary
 import com.lanmediabrowser.ui.theme.TextSecondary
@@ -304,6 +306,7 @@ fun BrowserScreen(
     val graphicsLayer = rememberGraphicsLayer()
     val backdropState = remember(graphicsLayer) { LiquidBackdropState(graphicsLayer) }
     val topGridPadDp = with(density) { headerHeightPx.toDp() + 10.dp }
+    val art = LocalArtTheme.current
 
     CompositionLocalProvider(LocalLiquidBackdrop provides backdropState) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -322,7 +325,7 @@ fun BrowserScreen(
                 when {
                     loading && !isCurrentListingReady -> {
                         CircularProgressIndicator(
-                            color = Color.White,
+                            color = art.chromeFg,
                             strokeWidth = 2.5.dp,
                             modifier = Modifier.align(Alignment.Center)
                         )
@@ -334,16 +337,10 @@ fun BrowserScreen(
                         ) {
                             Text(error ?: "加载失败", color = TextSecondary, fontSize = 14.sp)
                             Spacer(Modifier.height(12.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .background(Color.White.copy(alpha = 0.14f))
-                                    .border(0.8.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(99.dp))
-                                    .tactileGlassClickable { vm.openFolder(currentPath, pushCurrentToStack = false) }
-                                    .padding(horizontal = 18.dp, vertical = 9.dp)
-                            ) {
-                                Text("点击重试", color = Color.White, fontWeight = FontWeight.Medium)
-                            }
+                            SpatialSecondaryButton(
+                                text = "重试",
+                                onClick = { vm.openFolder(currentPath, pushCurrentToStack = false) }
+                            )
                         }
                     }
                     visibleFolders.isEmpty() && visibleItems.isEmpty() -> {
@@ -351,22 +348,16 @@ fun BrowserScreen(
                             modifier = Modifier.align(Alignment.Center),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("当前条件下没有匹配的媒体文件", color = TextMuted, fontSize = 14.sp)
+                            Text("没有匹配的文件", color = TextMuted, fontSize = 14.sp)
                             if (filterState.hasActiveFilter || searchQuery.isNotBlank()) {
                                 Spacer(Modifier.height(10.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(99.dp))
-                                        .background(Color.White.copy(alpha = 0.14f))
-                                        .border(0.8.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(99.dp))
-                                        .tactileGlassClickable {
-                                            vm.setSearchQuery("")
-                                            vm.updateFilter(FilterState())
-                                        }
-                                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Text("清除筛选与搜索", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                }
+                                SpatialSecondaryButton(
+                                    text = "清除筛选",
+                                    onClick = {
+                                        vm.setSearchQuery("")
+                                        vm.updateFilter(FilterState())
+                                    }
+                                )
                             }
                         }
                     }
@@ -459,7 +450,7 @@ fun BrowserScreen(
                             onClick = { vm.navigateBack() },
                             contentDesc = "返回"
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = art.chromeFg, modifier = Modifier.size(20.dp))
                         }
 
                         Column(
@@ -505,7 +496,7 @@ fun BrowserScreen(
                             Icon(
                                 imageVector = if (isMinimalNow) Icons.Rounded.GridView else Icons.Rounded.Apps,
                                 contentDescription = null,
-                                tint = if (isMinimalNow) WatchRuby else Color.White.copy(alpha = 0.90f),
+                                tint = if (isMinimalNow) WatchRuby else art.chromeFg.copy(alpha = 0.90f),
                                 modifier = Modifier.size(19.dp)
                             )
                         }
@@ -516,21 +507,21 @@ fun BrowserScreen(
                                 vm.addQuickPath(currentPath, leaf)
                                 addedToast = true
                             },
-                            contentDesc = "收藏目录"
+                            contentDesc = "加入快捷路径"
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.BookmarkAdd,
                                 contentDescription = null,
-                                tint = Color.White.copy(alpha = if (addedToast) 1f else 0.82f),
+                                tint = if (addedToast) art.accentPrimary else art.chromeFg.copy(alpha = 0.85f),
                                 modifier = Modifier.size(19.dp)
                             )
                         }
 
                         GlassRoundIconButton(
                             onClick = { vm.triggerOneTapHistoryLocate() },
-                            contentDesc = "一键定位"
+                            contentDesc = "定位上次位置"
                         ) {
-                            Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.size(18.5.dp))
+                            Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = art.chromeFg.copy(alpha = 0.88f), modifier = Modifier.size(18.5.dp))
                         }
 
                         GlassRoundIconButton(
@@ -540,21 +531,21 @@ fun BrowserScreen(
                             },
                             contentDesc = "历史记录"
                         ) {
-                            Icon(Icons.Rounded.History, contentDescription = null, tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.size(19.dp))
+                            Icon(Icons.Rounded.History, contentDescription = null, tint = art.chromeFg.copy(alpha = 0.88f), modifier = Modifier.size(19.dp))
                         }
 
                         GlassRoundIconButton(
                             onClick = { showViewSheet = true },
-                            contentDesc = "视图架构"
+                            contentDesc = "视图与外观"
                         ) {
-                            Icon(Icons.Rounded.DashboardCustomize, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                            Icon(Icons.Rounded.DashboardCustomize, contentDescription = null, tint = art.chromeFg, modifier = Modifier.size(19.dp))
                         }
 
                         GlassRoundIconButton(
                             onClick = { vm.navigateToHome() },
                             contentDesc = "首页"
                         ) {
-                            Icon(Icons.Rounded.Home, contentDescription = null, tint = Color.White.copy(alpha = 0.82f), modifier = Modifier.size(19.dp))
+                            Icon(Icons.Rounded.Home, contentDescription = null, tint = art.chromeFg.copy(alpha = 0.85f), modifier = Modifier.size(19.dp))
                         }
                     }
                 }
@@ -644,7 +635,7 @@ fun BrowserScreen(
                             Spacer(Modifier.height(7.dp))
                             Text(
                                 text = pItem.name,
-                                color = Color.White,
+                                color = TextPrimary,
                                 style = GlassTextStyle,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -716,9 +707,9 @@ fun BrowserScreen(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.5.dp))
+                        Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = art.chromeFg, modifier = Modifier.size(14.5.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("定位上次浏览", color = Color.White, style = GlassTextStyle, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text("定位上次位置", color = TextPrimary, style = GlassTextStyle, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -734,8 +725,8 @@ fun BrowserScreen(
                         .padding(bottom = 72.dp)
                 ) {
                     Text(
-                        text = "已加入电脑快捷访问列表",
-                        color = Color.White,
+                        text = "已加入快捷路径",
+                        color = TextPrimary,
                         style = GlassTextStyle,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -833,6 +824,7 @@ private fun CompactSubFolderCard(
     isCompactMinimal: Boolean,
     onClick: () -> Unit
 ) {
+    val art = LocalArtTheme.current
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -863,7 +855,7 @@ private fun CompactSubFolderCard(
                     Icon(
                         imageVector = Icons.Rounded.Folder,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.82f),
+                        tint = art.chromeFg.copy(alpha = 0.82f),
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -873,28 +865,20 @@ private fun CompactSubFolderCard(
             Icon(
                 imageVector = Icons.Rounded.Folder,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.80f),
+                tint = art.chromeFg.copy(alpha = 0.80f),
                 modifier = Modifier.size(15.5.dp)
             )
             Spacer(Modifier.width(6.dp))
         }
 
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = folder.name,
-                color = TextPrimary,
-                fontSize = if (isCompactMinimal) 11.5.sp else 12.5.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!isCompactMinimal) {
-                Text(
-                    text = "子目录",
-                    color = TextMuted,
-                    fontSize = 10.sp
-                )
-            }
-        }
+        Text(
+            text = folder.name,
+            color = TextPrimary,
+            fontSize = if (isCompactMinimal) 11.5.sp else 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
     }
 }

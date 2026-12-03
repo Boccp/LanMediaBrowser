@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.lanmediabrowser.data.model.ArtStyleMode
 import com.lanmediabrowser.data.model.HistoryFolderEntry
 import com.lanmediabrowser.data.model.HistoryMediaEntry
 import com.lanmediabrowser.data.model.WatchProgress
@@ -49,6 +50,7 @@ import com.lanmediabrowser.ui.glass.SpatialSegmentedControl
 import com.lanmediabrowser.ui.glass.obsidianSpecularCard
 import com.lanmediabrowser.ui.glass.tactileGlassClickable
 import com.lanmediabrowser.ui.theme.Formatters
+import com.lanmediabrowser.ui.theme.LocalArtTheme
 import com.lanmediabrowser.ui.theme.TextMuted
 import com.lanmediabrowser.ui.theme.TextPrimary
 import com.lanmediabrowser.ui.theme.TextSecondary
@@ -66,6 +68,7 @@ fun HistoryBottomSheet(
     onClearAllHistory: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val art = LocalArtTheme.current
     var selectedTab by remember { mutableIntStateOf(0) }
 
     SpatialModalSheet(onDismissRequest = onDismiss) {
@@ -77,14 +80,13 @@ fun HistoryBottomSheet(
         ) {
             Box(modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp)) {
                 SheetGlassHeader(
-                    title = "历史记录与精准定位",
-                    subtitle = "点击卡片续看，点击定位直达目录精确位置",
+                    title = "浏览历史",
                     trailingAction = {
                         if (mediaHistory.isNotEmpty() || folderHistory.isNotEmpty()) {
                             Box(
                                 modifier = Modifier
                                     .padding(end = 4.dp)
-                                    .obsidianSpecularCard(cornerRadius = 99.dp, selected = false, fillAlpha = 0.09f)
+                                    .obsidianSpecularCard(cornerRadius = 99.dp, selected = false)
                                     .tactileGlassClickable(onClick = onClearAllHistory)
                                     .padding(horizontal = 11.dp, vertical = 5.dp)
                             ) {
@@ -97,7 +99,7 @@ fun HistoryBottomSheet(
             }
 
             SpatialSegmentedControl(
-                options = listOf("媒体观看 (${mediaHistory.size})", "目录足迹 (${folderHistory.size})"),
+                options = listOf("最近观看 (${mediaHistory.size})", "文件夹足迹 (${folderHistory.size})"),
                 selectedIndex = selectedTab,
                 onSelect = { selectedTab = it },
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
@@ -111,7 +113,7 @@ fun HistoryBottomSheet(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("暂无观看或浏览记录", color = TextMuted, fontSize = 13.5.sp)
+                        Text("还没有观看记录", color = TextMuted, fontSize = 13.5.sp)
                     }
                 } else {
                     val listState = rememberLazyListState()
@@ -147,10 +149,11 @@ fun HistoryBottomSheet(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("暂无文件夹访问足迹", color = TextMuted, fontSize = 13.5.sp)
+                        Text("还没有文件夹足迹", color = TextMuted, fontSize = 13.5.sp)
                     }
                 } else {
                     val fState = rememberLazyListState()
+                    val badgeFg = if (art.mode == ArtStyleMode.HUB_STYLE) art.onAccentPrimary else TextPrimary
                     LazyColumn(
                         state = fState,
                         modifier = Modifier
@@ -174,17 +177,17 @@ fun HistoryBottomSheet(
                                 Box(
                                     modifier = Modifier
                                         .size(38.dp)
-                                        .obsidianSpecularCard(cornerRadius = 11.dp, selected = false, fillAlpha = 0.10f),
+                                        .obsidianSpecularCard(cornerRadius = 11.dp, selected = false),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.Folder, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Rounded.Folder, contentDescription = null, tint = art.chromeFg.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(fp.name, color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(fp.path, color = TextMuted, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     if (fp.anchorMediaName.isNotBlank()) {
-                                        Text("停留于 · ${fp.anchorMediaName}", color = TextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("上次看到 · ${fp.anchorMediaName}", color = TextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                                 Spacer(Modifier.width(8.dp))
@@ -193,13 +196,13 @@ fun HistoryBottomSheet(
                                     Spacer(Modifier.height(5.dp))
                                     Row(
                                         modifier = Modifier
-                                            .obsidianSpecularCard(cornerRadius = 99.dp, selected = true, fillAlpha = 0.14f)
+                                            .obsidianSpecularCard(cornerRadius = 99.dp, selected = true)
                                             .padding(horizontal = 9.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.5.dp))
+                                        Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = badgeFg, modifier = Modifier.size(11.5.dp))
                                         Spacer(Modifier.width(3.dp))
-                                        Text("直达", color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                                        Text("定位", color = badgeFg, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
                                     }
                                 }
                             }
@@ -220,6 +223,7 @@ private fun HistoryMediaCard(
     onLocate: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val art = LocalArtTheme.current
     val wp = remember(entry) {
         WatchProgress(
             lastPosMs = entry.lastPosMs,
@@ -231,6 +235,8 @@ private fun HistoryMediaCard(
     val lastPosRatio = if (entry.kind == "video" && entry.durationMs > 0L) {
         (entry.lastPosMs.toFloat() / entry.durationMs.toFloat()).coerceIn(0f, 1f)
     } else entry.watchedRatio.coerceIn(0f, 1f)
+    val thumbR = (11f * art.cornerScale).coerceAtLeast(0f).dp
+    val badgeFg = if (art.mode == ArtStyleMode.HUB_STYLE) art.onAccentPrimary else TextPrimary
 
     Row(
         modifier = Modifier
@@ -247,7 +253,7 @@ private fun HistoryMediaCard(
             modifier = Modifier
                 .width(108.dp)
                 .height(64.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .clip(RoundedCornerShape(thumbR))
                 .background(Color(0xFF07090D))
         ) {
             AsyncImage(
@@ -323,14 +329,14 @@ private fun HistoryMediaCard(
         ) {
             Row(
                 modifier = Modifier
-                    .obsidianSpecularCard(cornerRadius = 99.dp, selected = true, fillAlpha = 0.14f)
+                    .obsidianSpecularCard(cornerRadius = 99.dp, selected = true)
                     .tactileGlassClickable(isParentScrollingProvider = isScrolling, onClick = onLocate)
                     .padding(horizontal = 9.5.dp, vertical = 4.5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.MyLocation, contentDescription = "定位", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Icons.Rounded.MyLocation, contentDescription = "定位", tint = badgeFg, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(3.dp))
-                Text("定位", color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                Text("定位", color = badgeFg, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -340,7 +346,7 @@ private fun HistoryMediaCard(
                         .tactileGlassClickable(isParentScrollingProvider = isScrolling, onClick = onResume),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = "打开", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = "打开", tint = art.chromeFg, modifier = Modifier.size(18.dp))
                 }
                 Box(
                     modifier = Modifier

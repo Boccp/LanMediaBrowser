@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
@@ -47,65 +48,86 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lanmediabrowser.data.model.ArtStyleMode
 import com.lanmediabrowser.ui.theme.GlassTextStyle
+import com.lanmediabrowser.ui.theme.LocalArtTheme
 import com.lanmediabrowser.ui.theme.TextMuted
 import com.lanmediabrowser.ui.theme.TextPrimary
 import com.lanmediabrowser.ui.theme.TextSecondary
+import com.lanmediabrowser.ui.theme.artThemeFor
 
 /**
- * Avant-Garde Restrained Spatial Component Kit:
- * Replaces generic stock Android Material3 widgets (FilterChip, OutlinedTextField, TabRow, Switch, Button, Sheet)
- * with precision-machined obsidian surfaces, directional 0.65dp specular catchlights, and spring physics.
- */
-
-/**
- * Ultra-fast `drawWithCache` architectural obsidian surface with directional -45°/+135° specular rim hairline.
- * Safe to use inside scrolling LazyColumn / VirtualizedMediaGrid at 120Hz (`0` offscreen layers).
+ * Theme-adaptive `drawWithCache` architectural card surface (`0` offscreen layers, 120Hz safe).
+ * Automatically adapts corner geometry (`0dp` Swiss/Constructivist right angles vs organic iOS curves),
+ * border weight, light/dark surface luminance, and brand accents (e.g. Hub solid #FF9900 selection).
  */
 fun Modifier.obsidianSpecularCard(
     cornerRadius: Dp = 18.dp,
     selected: Boolean = false,
-    fillAlpha: Float = if (selected) 0.13f else 0.045f,
-    baseColor: Color = Color(0xFF0C0E14)
-): Modifier = this
-    .clip(RoundedCornerShape(cornerRadius))
-    .drawWithCache {
-        val rPx = cornerRadius.toPx()
-        val cr = CornerRadius(rPx, rPx)
-        val strokeW = (if (selected) 0.90.dp else 0.65.dp).toPx()
-        val bodyBrush = Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = fillAlpha),
-                baseColor.copy(alpha = 0.88f)
-            )
-        )
-        val rimBrush = Brush.linearGradient(
-            0.00f to Color.White.copy(alpha = if (selected) 0.82f else 0.34f),
-            0.22f to Color.White.copy(alpha = if (selected) 0.24f else 0.08f),
-            0.78f to Color.White.copy(alpha = if (selected) 0.18f else 0.05f),
-            1.00f to Color.White.copy(alpha = if (selected) 0.56f else 0.22f),
-            start = Offset.Zero,
-            end = Offset(size.width, size.height)
-        )
-        onDrawBehind {
-            drawRoundRect(color = baseColor, cornerRadius = cr)
-            drawRoundRect(brush = bodyBrush, cornerRadius = cr)
-            drawRoundRect(
-                brush = rimBrush,
-                topLeft = Offset(strokeW * 0.5f, strokeW * 0.5f),
-                size = Size((size.width - strokeW).coerceAtLeast(1f), (size.height - strokeW).coerceAtLeast(1f)),
-                cornerRadius = cr,
-                style = Stroke(width = strokeW)
-            )
-        }
+    fillAlpha: Float = -1f,
+    baseColor: Color? = null
+): Modifier = composed {
+    val art = LocalArtTheme.current
+    val scaledRadius = (cornerRadius.value * art.cornerScale).coerceAtLeast(0f).dp
+    val resolvedBase = baseColor ?: if (selected && art.mode == ArtStyleMode.HUB_STYLE) {
+        art.accentPrimary
+    } else if (selected && art.isLight) {
+        art.elevatedBg
+    } else {
+        art.cardBg
     }
 
+    val resolvedOverlayAlpha = when {
+        selected && art.mode == ArtStyleMode.HUB_STYLE -> 0f
+        fillAlpha >= 0f -> if (art.isLight) (fillAlpha * 0.45f) else fillAlpha
+        selected -> if (art.isLight) 0.08f else 0.14f
+        else -> if (art.isLight) 0.0f else 0.045f
+    }
+
+    val rimTint = if (selected) art.accentPrimary else art.rimColor
+    val wScale = art.borderWeightScale
+    val isLight = art.isLight
+
+    this
+        .clip(RoundedCornerShape(scaledRadius))
+        .drawWithCache {
+            val rPx = scaledRadius.toPx()
+            val cr = CornerRadius(rPx, rPx)
+            val strokeW = ((if (selected) 1.05f else 0.68f) * wScale).dp.toPx()
+            val overlayCol = if (isLight) art.accentPrimary.copy(alpha = resolvedOverlayAlpha)
+            else Color.White.copy(alpha = resolvedOverlayAlpha)
+
+            val rimBrush = Brush.linearGradient(
+                0.00f to rimTint.copy(alpha = if (selected) 0.88f else (if (isLight) 0.22f else 0.34f)),
+                0.50f to rimTint.copy(alpha = if (selected) 0.42f else (if (isLight) 0.12f else 0.07f)),
+                1.00f to rimTint.copy(alpha = if (selected) 0.68f else (if (isLight) 0.18f else 0.22f)),
+                start = Offset.Zero,
+                end = Offset(size.width, size.height)
+            )
+            onDrawBehind {
+                drawRoundRect(color = resolvedBase, cornerRadius = cr)
+                if (resolvedOverlayAlpha > 0.005f) {
+                    drawRoundRect(color = overlayCol, cornerRadius = cr)
+                }
+                drawRoundRect(
+                    brush = rimBrush,
+                    topLeft = Offset(strokeW * 0.5f, strokeW * 0.5f),
+                    size = Size((size.width - strokeW).coerceAtLeast(1f), (size.height - strokeW).coerceAtLeast(1f)),
+                    cornerRadius = cr,
+                    style = Stroke(width = strokeW)
+                )
+            }
+        }
+}
+
 /**
- * Floating refractive Liquid Glass capsule pill for top filter bars (`全部`, `仅视频`, `仅图片`, `模糊快筛`, etc.).
- * Uses genuine live AGSL Snell refraction + dispersion over the scrolling media grid!
+ * Floating refractive Liquid Glass filter capsule (`全部`, `仅视频`, `仅图片`, etc.),
+ * preserving translucent refractive glass on default `OBSIDIAN_CRYSTAL` while honoring
+ * signature active badges (e.g. `#FF9900` amber + black text on `HUB_STYLE`, Signal Red on `SWISS_INTERNATIONAL`).
  */
 @Composable
 fun RefractiveFilterCapsule(
@@ -116,13 +138,37 @@ fun RefractiveFilterCapsule(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val art = LocalArtTheme.current
+    val useSolidAccentBadge = selected && (
+        art.mode == ArtStyleMode.HUB_STYLE ||
+            art.mode == ArtStyleMode.SWISS_INTERNATIONAL ||
+            art.mode == ArtStyleMode.SOCIALIST_REALISM ||
+            art.mode == ArtStyleMode.CONSTRUCTIVISM ||
+            art.mode == ArtStyleMode.GENTLE_EYECARE ||
+            art.mode == ArtStyleMode.RADIANT_WHITE
+        )
+
+    val fgColor = when {
+        useSolidAccentBadge -> art.onAccentPrimary
+        selected -> art.textPrimary
+        else -> art.textPrimary.copy(alpha = 0.86f)
+    }
+
     LiquidGlassSurface(
         cornerRadius = 99.dp,
         blurRadius = 1.2.dp,
         refractionThickness = 11.dp,
         refractionStrength = 34.dp,
-        tintColor = if (selected) Color.White else Color(0xFF07090E),
-        tintAlpha = if (selected) 0.14f else 0.06f,
+        tintColor = when {
+            useSolidAccentBadge -> art.accentPrimary
+            selected -> Color.White
+            else -> art.glassTint
+        },
+        tintAlpha = when {
+            useSolidAccentBadge -> 0.90f
+            selected -> 0.14f
+            else -> -1f
+        },
         borderBoost = if (selected) 1.48f else 1.0f,
         shadowElevation = 4.dp,
         modifier = modifier.tactileGlassClickable(
@@ -138,18 +184,18 @@ fun RefractiveFilterCapsule(
         ) {
             if (leadingContent != null) {
                 leadingContent()
-            } else if (selected) {
+            } else if (selected && !useSolidAccentBadge) {
                 Box(
                     modifier = Modifier
                         .size(4.5.dp)
                         .clip(CircleShape)
-                        .background(Color.White)
+                        .background(fgColor)
                 )
             }
             Text(
                 text = text,
-                color = if (selected) Color.White else Color.White.copy(alpha = 0.84f),
-                style = GlassTextStyle.copy(letterSpacing = 0.15.sp),
+                color = fgColor,
+                style = if (useSolidAccentBadge) TextStyle(fontFamily = art.fontFamily) else GlassTextStyle,
                 fontSize = 11.5.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1
@@ -158,9 +204,6 @@ fun RefractiveFilterCapsule(
     }
 }
 
-/**
- * Precision Modal Bottom Sheet with obsidian-graphite depth, custom luminous drag handle, and top specular rim.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpatialModalSheet(
@@ -168,12 +211,16 @@ fun SpatialModalSheet(
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val art = LocalArtTheme.current
+    val topRadius = (30f * art.cornerScale).coerceAtLeast(0f).dp
+    val rimCol = art.rimColor
+
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
-        containerColor = Color(0xF5080A0F),
-        scrimColor = Color.Black.copy(alpha = 0.62f),
+        shape = RoundedCornerShape(topStart = topRadius, topEnd = topRadius),
+        containerColor = art.sheetBg,
+        scrimColor = Color.Black.copy(alpha = if (art.isLight) 0.36f else 0.62f),
         dragHandle = {
             Column(
                 modifier = Modifier
@@ -181,9 +228,9 @@ fun SpatialModalSheet(
                     .drawWithCache {
                         val topGlow = Brush.horizontalGradient(
                             0.0f to Color.Transparent,
-                            0.22f to Color.White.copy(alpha = 0.48f),
-                            0.50f to Color.White.copy(alpha = 0.82f),
-                            0.78f to Color.White.copy(alpha = 0.48f),
+                            0.22f to rimCol.copy(alpha = 0.42f),
+                            0.50f to rimCol.copy(alpha = 0.76f),
+                            0.78f to rimCol.copy(alpha = 0.42f),
                             1.0f to Color.Transparent
                         )
                         onDrawBehind {
@@ -191,7 +238,7 @@ fun SpatialModalSheet(
                                 brush = topGlow,
                                 start = Offset(0f, 0.6.dp.toPx()),
                                 end = Offset(size.width, 0.6.dp.toPx()),
-                                strokeWidth = 0.9.dp.toPx()
+                                strokeWidth = (0.9f * art.borderWeightScale).dp.toPx()
                             )
                         }
                     }
@@ -202,8 +249,8 @@ fun SpatialModalSheet(
                     modifier = Modifier
                         .width(34.dp)
                         .height(3.5.dp)
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(Color.White.copy(alpha = 0.26f))
+                        .clip(RoundedCornerShape((99f * art.cornerScale).dp))
+                        .background(art.textMuted.copy(alpha = 0.42f))
                 )
             }
         },
@@ -211,9 +258,6 @@ fun SpatialModalSheet(
     )
 }
 
-/**
- * Replaces stock Material3 FilterChip inside sheets with a sleek obsidian-specular choice capsule.
- */
 @Composable
 fun SpatialChoicePill(
     text: String,
@@ -222,6 +266,13 @@ fun SpatialChoicePill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val art = LocalArtTheme.current
+    val isHubSelected = selected && art.mode == ArtStyleMode.HUB_STYLE
+    val fg = when {
+        isHubSelected -> art.onAccentPrimary
+        selected -> art.textPrimary
+        else -> art.textSecondary
+    }
     Row(
         modifier = modifier
             .obsidianSpecularCard(cornerRadius = 99.dp, selected = selected)
@@ -234,17 +285,17 @@ fun SpatialChoicePill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.5.dp)
     ) {
-        if (selected) {
+        if (selected && !isHubSelected) {
             Box(
                 modifier = Modifier
                     .size(4.5.dp)
                     .clip(CircleShape)
-                    .background(Color.White)
+                    .background(art.accentPrimary)
             )
         }
         Text(
             text = text,
-            color = if (selected) Color.White else TextSecondary,
+            color = fg,
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             letterSpacing = 0.15.sp
@@ -253,8 +304,75 @@ fun SpatialChoicePill(
 }
 
 /**
- * Replaces stock Material3 TabRow with an iOS-26-style sliding luminous capsule segmented control.
+ * Live visual swatch card for switching between the 9 ArtStyleModes inside Appearance Settings.
  */
+@Composable
+fun ArtStyleSwatchCard(
+    mode: ArtStyleMode,
+    selected: Boolean,
+    isScrolling: () -> Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val previewSpec = remember(mode) { artThemeFor(mode) }
+    val curArt = LocalArtTheme.current
+    val cardR = (14f * curArt.cornerScale).coerceAtLeast(0f).dp
+
+    Row(
+        modifier = modifier
+            .obsidianSpecularCard(cornerRadius = 15.dp, selected = selected)
+            .tactileGlassClickable(
+                isParentScrollingProvider = isScrolling,
+                pressScale = 0.96f,
+                onClick = onClick
+            )
+            .padding(horizontal = 10.dp, vertical = 8.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        // Miniature live color & geometry swatch
+        Canvas(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape((8f * previewSpec.cornerScale).coerceAtLeast(0f).dp))
+                .border(
+                    0.75.dp,
+                    previewSpec.rimColor.copy(alpha = 0.40f),
+                    RoundedCornerShape((8f * previewSpec.cornerScale).coerceAtLeast(0f).dp)
+                )
+        ) {
+            drawRect(previewSpec.canvasBg)
+            drawRect(
+                color = previewSpec.cardBg,
+                topLeft = Offset(size.width * 0.16f, size.height * 0.20f),
+                size = Size(size.width * 0.68f, size.height * 0.60f)
+            )
+            drawCircle(
+                color = previewSpec.watchFull,
+                radius = size.minDimension * 0.18f,
+                center = Offset(size.width * 0.68f, size.height * 0.64f)
+            )
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = mode.label,
+                color = TextPrimary,
+                fontSize = 12.5.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = mode.tag,
+                color = TextMuted,
+                fontSize = 10.sp,
+                maxLines = 1
+            )
+        }
+    }
+}
+
 @Composable
 fun SpatialSegmentedControl(
     options: List<String>,
@@ -263,15 +381,17 @@ fun SpatialSegmentedControl(
     modifier: Modifier = Modifier
 ) {
     if (options.isEmpty()) return
+    val art = LocalArtTheme.current
     val safeIdx = selectedIndex.coerceIn(0, options.lastIndex)
+    val trackR = (99f * art.cornerScale).coerceAtLeast(0f).dp
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(38.dp)
-            .clip(RoundedCornerShape(99.dp))
-            .background(Color(0xFF0E1118))
-            .border(0.65.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(99.dp))
+            .clip(RoundedCornerShape(trackR))
+            .background(art.elevatedBg)
+            .border(0.65.dp, art.rimColor.copy(alpha = 0.16f), RoundedCornerShape(trackR))
             .padding(3.dp)
     ) {
         val segWidth = maxWidth / options.size
@@ -286,12 +406,21 @@ fun SpatialSegmentedControl(
                 .offset(x = targetOffset)
                 .width(segWidth)
                 .fillMaxHeight()
-                .obsidianSpecularCard(cornerRadius = 99.dp, selected = true, fillAlpha = 0.18f, baseColor = Color(0xFF191E29))
+                .obsidianSpecularCard(
+                    cornerRadius = 99.dp,
+                    selected = true,
+                    baseColor = if (art.mode == ArtStyleMode.HUB_STYLE) art.accentPrimary else art.cardBg
+                )
         )
 
         Row(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
             options.forEachIndexed { idx, title ->
                 val active = idx == safeIdx
+                val labelCol = when {
+                    active && art.mode == ArtStyleMode.HUB_STYLE -> art.onAccentPrimary
+                    active -> TextPrimary
+                    else -> TextMuted
+                }
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -301,7 +430,7 @@ fun SpatialSegmentedControl(
                 ) {
                     Text(
                         text = title,
-                        color = if (active) Color.White else TextMuted,
+                        color = labelCol,
                         fontSize = 12.5.sp,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
                     )
@@ -311,39 +440,38 @@ fun SpatialSegmentedControl(
     }
 }
 
-/**
- * Replaces stock Material3 Switch with a restrained monochrome precision capsule switch.
- */
 @Composable
 fun SpatialToggleSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val art = LocalArtTheme.current
     val thumbOffset by animateDpAsState(
         targetValue = if (checked) 21.dp else 3.dp,
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 600f),
         label = "switchThumb"
     )
     val trackColor by animateColorAsState(
-        targetValue = if (checked) Color.White.copy(alpha = 0.90f) else Color(0xFF161A24),
+        targetValue = if (checked) art.accentPrimary else art.elevatedBg,
         label = "switchTrack"
     )
     val thumbColor by animateColorAsState(
-        targetValue = if (checked) Color(0xFF07090D) else Color.White.copy(alpha = 0.72f),
+        targetValue = if (checked) art.onAccentPrimary else art.textSecondary,
         label = "switchKnob"
     )
+    val rDp = (99f * art.cornerScale).coerceAtLeast(2f).dp
 
     Box(
         modifier = modifier
             .width(44.dp)
             .height(26.dp)
-            .clip(RoundedCornerShape(99.dp))
+            .clip(RoundedCornerShape(rDp))
             .background(trackColor)
             .border(
                 0.7.dp,
-                if (checked) Color.White else Color.White.copy(alpha = 0.18f),
-                RoundedCornerShape(99.dp)
+                if (checked) art.accentPrimary else art.rimColor.copy(alpha = 0.22f),
+                RoundedCornerShape(rDp)
             )
             .tactileGlassClickable(pressScale = 0.94f) { onCheckedChange(!checked) },
         contentAlignment = Alignment.CenterStart
@@ -352,15 +480,12 @@ fun SpatialToggleSwitch(
             modifier = Modifier
                 .offset(x = thumbOffset)
                 .size(20.dp)
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(rDp))
                 .background(thumbColor)
         )
     }
 }
 
-/**
- * Replaces clunky Material3 OutlinedTextField with a recessed obsidian capsule input (16sp IME-friendly, no cutout).
- */
 @Composable
 fun SpatialTextField(
     value: String,
@@ -369,26 +494,27 @@ fun SpatialTextField(
     placeholder: String = "",
     modifier: Modifier = Modifier
 ) {
+    val art = LocalArtTheme.current
     var focused by remember { mutableStateOf(false) }
+    val rDp = (13f * art.cornerScale).coerceAtLeast(0f).dp
     Column(modifier = modifier) {
         Text(
             text = label,
             color = if (focused) TextSecondary else TextMuted,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
-            letterSpacing = 0.2.sp,
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(44.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(Color(0xFF0D1017))
+                .clip(RoundedCornerShape(rDp))
+                .background(art.elevatedBg)
                 .border(
-                    width = if (focused) 0.95.dp else 0.65.dp,
-                    color = if (focused) Color.White.copy(alpha = 0.68f) else Color.White.copy(alpha = 0.15f),
-                    shape = RoundedCornerShape(13.dp)
+                    width = if (focused) 1.1.dp else 0.7.dp,
+                    color = if (focused) art.accentPrimary else art.rimColor.copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(rDp)
                 )
                 .padding(horizontal = 13.dp),
             contentAlignment = Alignment.CenterStart
@@ -402,10 +528,11 @@ fun SpatialTextField(
                 singleLine = true,
                 textStyle = TextStyle(
                     color = TextPrimary,
+                    fontFamily = art.fontFamily,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium
                 ),
-                cursorBrush = SolidColor(Color.White),
+                cursorBrush = SolidColor(art.accentPrimary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { focused = it.isFocused }
@@ -414,9 +541,6 @@ fun SpatialTextField(
     }
 }
 
-/**
- * Precision primary pearl action button & secondary specular obsidian action button.
- */
 @Composable
 fun SpatialPrimaryButton(
     text: String,
@@ -424,21 +548,22 @@ fun SpatialPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    val art = LocalArtTheme.current
+    val rDp = (13f * art.cornerScale).coerceAtLeast(0f).dp
     Box(
         modifier = modifier
             .height(43.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(if (enabled) Color(0xFFF8FAFC) else Color.White.copy(alpha = 0.25f))
+            .clip(RoundedCornerShape(rDp))
+            .background(if (enabled) art.accentPrimary else art.accentPrimary.copy(alpha = 0.32f))
             .tactileGlassClickable(enabled = enabled, pressScale = 0.96f, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = Color(0xFF07090D),
+            color = art.onAccentPrimary,
             fontSize = 13.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.2.sp
+            fontWeight = FontWeight.SemiBold
         )
     }
 }
@@ -452,7 +577,7 @@ fun SpatialSecondaryButton(
     Box(
         modifier = modifier
             .height(43.dp)
-            .obsidianSpecularCard(cornerRadius = 13.dp, selected = false, fillAlpha = 0.08f)
+            .obsidianSpecularCard(cornerRadius = 13.dp, selected = false)
             .tactileGlassClickable(pressScale = 0.96f, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
@@ -461,8 +586,7 @@ fun SpatialSecondaryButton(
             text = text,
             color = TextPrimary,
             fontSize = 13.5.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.2.sp
+            fontWeight = FontWeight.Medium
         )
     }
 }

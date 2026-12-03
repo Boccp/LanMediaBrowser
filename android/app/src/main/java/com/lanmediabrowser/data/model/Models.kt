@@ -167,32 +167,44 @@ data class SpriteSheetInfo(
     val intervalMs: Long = 1000L
 )
 
+enum class ArtStyleMode(val label: String, val tag: String) {
+    OBSIDIAN_CRYSTAL("黑曜晶环", "默认"),
+    RADIANT_WHITE("映白", "昼光白瓷"),
+    SOCIALIST_REALISM("社会主义现实主义", "暖石朱金"),
+    SWISS_INTERNATIONAL("瑞士国际主义平面风格", "直角网格"),
+    GENTLE_EYECARE("淡淡护眼", "竹纸柔墨"),
+    HUB_STYLE("P 站暗黑橙", "纯黑琥珀"),
+    CONSTRUCTIVISM("构成主义", "几何红楔"),
+    MUTED_ASH("抑灰", "暗房消色"),
+    REFLECTION("反思", "深渊银镜")
+}
+
 enum class ViewMode(val label: String, val desc: String) {
-    ASYMMETRIC_TWO_PANE("智能横竖双窗格", "按视频横竖比动态配宽（横宽竖窄/交替主次），21:9 超宽幅自动通栏完整呈现"),
-    SEAMLESS_WALL("无界紧凑图墙", "4 列窄缝纯画幅拼贴，隐去文字底栏，单屏高密总览 20+ 素材"),
-    IMMERSIVE_FEED("巨幕沉浸画报", "单列通栏宽幅巨幕，标题与完成度微块悬浮叠印于画幅底部"),
-    DETAILED_INSPECTOR("档案详情列表", "横向紧凑档案行，完整展示多行文件名、规格、体积与分段进度"),
-    MINIMAL_COLOR_BLOCKS("极简色块矩阵", "全文件化为高密小方块：越满越红表完成度，中心亮点表最后观看位置")
+    ASYMMETRIC_TWO_PANE("双列画廊", "按原画横竖比配宽，21:9 宽银幕自动跨双列完整显示"),
+    SEAMLESS_WALL("四列图墙", "2dp 窄缝纯画面平铺，不显示文件名"),
+    IMMERSIVE_FEED("单列画报", "通栏大图浏览，标题与分段进度叠在画幅底部"),
+    DETAILED_INSPECTOR("详情列表", "完整显示长文件名、分辨率、体积与观看进度"),
+    MINIMAL_COLOR_BLOCKS("进度矩阵", "纯色小方块：越红越接近看完，中心点越亮越接近片尾")
 }
 
 enum class PlaybackEndMode(val label: String) {
     PAUSE_AT_END("播完暂停"),
     REPEAT_ONE("单集循环"),
-    AUTO_NEXT("自动下集")
+    AUTO_NEXT("自动连播")
 }
 
 enum class SortField(val label: String) {
-    NAME_NATURAL("名称 (自然数字序)"),
+    NAME_NATURAL("文件名"),
     MTIME("修改时间"),
     SIZE("文件大小"),
-    DURATION("视频时长"),
+    DURATION("时长"),
     RECENT_WATCHED("最近观看"),
-    WATCH_RATIO("观看程度")
+    WATCH_RATIO("观看进度")
 }
 
 enum class SearchMode(val label: String) {
-    EXACT("精确搜索"),
-    FUZZY("模糊搜索")
+    EXACT("精确"),
+    FUZZY("模糊")
 }
 
 enum class MediaTypeFilter(val label: String) {
@@ -203,23 +215,23 @@ enum class MediaTypeFilter(val label: String) {
 }
 
 enum class WatchStateFilter(val label: String) {
-    ALL("全部状态"),
-    UNWATCHED("未观看"),
-    WATCHING("观看中 (含断续)"),
+    ALL("不限"),
+    UNWATCHED("未看"),
+    WATCHING("观看中"),
     WATCHED("已看完")
 }
 
 enum class OrientationFilter(val label: String) {
-    ALL("全部方向"),
-    LANDSCAPE("横屏画幅"),
-    PORTRAIT("竖屏画幅")
+    ALL("不限"),
+    LANDSCAPE("横屏"),
+    PORTRAIT("竖屏")
 }
 
 enum class DurationFilter(val label: String) {
-    ALL("全部时长"),
-    SHORT_UNDER_2M("短视频 (<2分)"),
-    MEDIUM_2_TO_20M("中等 (2-20分)"),
-    LONG_OVER_20M("长视频 (>20分)")
+    ALL("不限"),
+    SHORT_UNDER_2M("2 分钟内"),
+    MEDIUM_2_TO_20M("2–20 分钟"),
+    LONG_OVER_20M("20 分钟以上")
 }
 
 @Immutable
@@ -242,9 +254,10 @@ data class FilterState(
 
 @Immutable
 data class LongTermBrowserSettings(
+    val artStyle: ArtStyleMode = ArtStyleMode.OBSIDIAN_CRYSTAL,
     val viewMode: ViewMode = ViewMode.ASYMMETRIC_TWO_PANE,
     val lastNonMinimalViewMode: ViewMode = ViewMode.ASYMMETRIC_TWO_PANE,
-    val primaryPaneRatio: Float = 0.61f, // 61% : 39% unequal two-pane ratio
+    val primaryPaneRatio: Float = 0.61f,
     val swapAsymmetricPanes: Boolean = false,
     val filenameMaxLines: Int = 2,
     val sortField: SortField = SortField.NAME_NATURAL,

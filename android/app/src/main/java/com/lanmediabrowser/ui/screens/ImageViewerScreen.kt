@@ -187,6 +187,7 @@ fun ImageViewerScreen(
                 ) {
                     LiquidGlassSurface(
                         cornerRadius = 99.dp,
+                        forceCinemaDark = true,
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(44.dp)
@@ -197,13 +198,13 @@ fun ImageViewerScreen(
 
                     LiquidGlassSurface(
                         cornerRadius = 22.dp,
+                        forceCinemaDark = true,
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)) {
                             Text(
                                 text = activeItem.name,
                                 color = Color.White,
-                                style = GlassTextStyle,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -214,27 +215,27 @@ fun ImageViewerScreen(
                                 if (activeItem.width > 0 && activeItem.height > 0) add("${activeItem.width}×${activeItem.height}")
                                 add(Formatters.formatBytes(activeItem.sizeBytes))
                             }.joinToString(" · ")
-                            Text(text = meta, color = TextSecondary, style = GlassTextStyle, fontSize = 10.5.sp)
+                            Text(text = meta, color = Color(0xBDEDF2F7), fontSize = 10.5.sp)
                         }
                     }
                 }
             }
 
-            AnimatedVisibility(
-                visible = showOverlay,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 16.dp)
-            ) {
-                LiquidGlassSurface(cornerRadius = 99.dp) {
+            if (currentPageZoomed) {
+                LiquidGlassSurface(
+                    cornerRadius = 99.dp,
+                    forceCinemaDark = true,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 18.dp)
+                        .tactileGlassClickable { resetZoomSignal++ }
+                ) {
                     Text(
-                        text = "双击缩放 · 双指平移 · 横滑翻页",
-                        color = Color.White.copy(alpha = 0.88f),
-                        style = GlassTextStyle,
-                        fontSize = 11.5.sp,
+                        text = "复位原画比例",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }

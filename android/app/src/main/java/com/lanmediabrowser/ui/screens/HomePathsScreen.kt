@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Storage
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.lanmediabrowser.data.model.ArtStyleMode
 import com.lanmediabrowser.data.model.ConnectionMode
 import com.lanmediabrowser.data.model.FolderItem
 import com.lanmediabrowser.data.model.HistoryMediaEntry
@@ -82,6 +84,7 @@ import com.lanmediabrowser.ui.MainViewModel
 import com.lanmediabrowser.ui.components.DiscontinuousProgressBar
 import com.lanmediabrowser.ui.components.HistoryBottomSheet
 import com.lanmediabrowser.ui.components.SheetGlassHeader
+import com.lanmediabrowser.ui.components.ViewSettingsBottomSheet
 import com.lanmediabrowser.ui.components.WatchCompletionGlyph
 import com.lanmediabrowser.ui.glass.Ios26SpatialBackground
 import com.lanmediabrowser.ui.glass.LiquidBackdropState
@@ -97,6 +100,7 @@ import com.lanmediabrowser.ui.glass.recordLiquidBackdrop
 import com.lanmediabrowser.ui.glass.tactileGlassClickable
 import com.lanmediabrowser.ui.theme.Formatters
 import com.lanmediabrowser.ui.theme.GlassTextStyle
+import com.lanmediabrowser.ui.theme.LocalArtTheme
 import com.lanmediabrowser.ui.theme.TextMuted
 import com.lanmediabrowser.ui.theme.TextPrimary
 import com.lanmediabrowser.ui.theme.TextSecondary
@@ -106,6 +110,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun HomePathsScreen(vm: MainViewModel) {
+    val art = LocalArtTheme.current
     val density = LocalDensity.current
     val endpoint by vm.endpoint.collectAsState()
     val pingLatencyMs by vm.pingLatencyMs.collectAsState()
@@ -114,12 +119,14 @@ fun HomePathsScreen(vm: MainViewModel) {
     val quickPaths by vm.quickPaths.collectAsState()
     val mediaHistory by vm.mediaHistory.collectAsState()
     val folderHistory by vm.folderHistory.collectAsState()
+    val settings by vm.settings.collectAsState()
     val otaStatus by vm.otaStatus.collectAsState()
 
     var showConnectionSheet by remember { mutableStateOf(false) }
     var showAddPathPicker by remember { mutableStateOf(false) }
     var showHistorySheet by remember { mutableStateOf(false) }
-    var topBarHeightPx by remember { mutableIntStateOf(with(density) { 82.dp.roundToPx() }) }
+    var showAppearanceSheet by remember { mutableStateOf(false) }
+    var topBarHeightPx by remember { mutableIntStateOf(with(density) { 80.dp.roundToPx() }) }
 
     val mainListState = rememberLazyListState()
     val listScrollSignal by remember {
@@ -134,7 +141,7 @@ fun HomePathsScreen(vm: MainViewModel) {
 
     CompositionLocalProvider(LocalLiquidBackdrop provides backdropState) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // LAYER 1: Full-Bleed Obsidian Canvas + Precision Architectural Cards
+            // LAYER 1: Spatial Canvas + Scrollable Content
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -196,15 +203,14 @@ fun HomePathsScreen(vm: MainViewModel) {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "最近浏览与续看",
+                                        text = "继续观看",
                                         color = TextPrimary,
                                         fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = 0.2.sp
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                     Box(
                                         modifier = Modifier
-                                            .obsidianSpecularCard(cornerRadius = 99.dp, selected = false, fillAlpha = 0.08f)
+                                            .obsidianSpecularCard(cornerRadius = 99.dp, selected = false)
                                             .tactileGlassClickable(
                                                 isParentScrollingProvider = { mainListState.isScrollInProgress },
                                                 onClick = { showHistorySheet = true }
@@ -242,20 +248,17 @@ fun HomePathsScreen(vm: MainViewModel) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "电脑快捷路径",
-                                    color = TextPrimary,
-                                    fontSize = 15.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.2.sp
-                                )
-                                Text("点击直达电脑目录 · 全部视图设置永久保存", color = TextMuted, fontSize = 11.5.sp)
-                            }
+                            Text(
+                                text = "快捷路径",
+                                color = TextPrimary,
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                             if (endpoint != null) {
+                                val addFg = if (art.mode == ArtStyleMode.HUB_STYLE) art.onAccentPrimary else TextPrimary
                                 Row(
                                     modifier = Modifier
-                                        .obsidianSpecularCard(cornerRadius = 99.dp, selected = true, fillAlpha = 0.14f)
+                                        .obsidianSpecularCard(cornerRadius = 99.dp, selected = true)
                                         .tactileGlassClickable(
                                             isParentScrollingProvider = { mainListState.isScrollInProgress },
                                             onClick = {
@@ -263,46 +266,68 @@ fun HomePathsScreen(vm: MainViewModel) {
                                                 showAddPathPicker = true
                                             }
                                         )
-                                        .padding(horizontal = 13.dp, vertical = 7.dp),
+                                        .padding(horizontal = 12.5.dp, vertical = 6.5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.5.dp))
+                                    Icon(Icons.Rounded.Add, contentDescription = null, tint = addFg, modifier = Modifier.size(14.5.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("添加路径", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("添加路径", color = addFg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
                     }
 
                     if (endpoint != null) {
-                        items(quickPaths, key = { it.id }) { qp ->
-                            QuickPathCard(
-                                item = qp,
-                                coverUrl = if (qp.coverId.isNotBlank()) vm.api.thumbUrl(endpoint!!, qp.coverId, 360, priority = 1) else null,
-                                isScrolling = { mainListState.isScrollInProgress },
-                                onOpen = { vm.openFolder(qp.path, pushCurrentToStack = false) },
-                                onLocateLastInFolder = {
-                                    if (qp.lastAnchorMediaId.isNotBlank()) {
-                                        vm.openFolder(
-                                            path = qp.path,
-                                            pushCurrentToStack = false,
-                                            locateMediaId = qp.lastAnchorMediaId,
-                                            locateMediaName = qp.lastAnchorMediaName
-                                        )
-                                    } else {
-                                        vm.openFolder(qp.path, pushCurrentToStack = false)
-                                    }
-                                },
-                                onTogglePin = { vm.togglePinQuickPath(qp) },
-                                onRemove = { vm.removeQuickPath(qp.id) }
-                            )
+                        if (quickPaths.isEmpty()) {
+                            item(key = "empty_quick_paths") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .obsidianSpecularCard(cornerRadius = 18.dp, selected = false)
+                                        .padding(16.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("还没有常用文件夹", color = TextMuted, fontSize = 13.sp)
+                                    SpatialPrimaryButton(
+                                        text = "选择文件夹",
+                                        onClick = {
+                                            vm.loadPcDrives()
+                                            showAddPathPicker = true
+                                        }
+                                    )
+                                }
+                            }
+                        } else {
+                            items(quickPaths, key = { it.id }) { qp ->
+                                QuickPathCard(
+                                    item = qp,
+                                    coverUrl = if (qp.coverId.isNotBlank()) vm.api.thumbUrl(endpoint!!, qp.coverId, 360, priority = 1) else null,
+                                    isScrolling = { mainListState.isScrollInProgress },
+                                    onOpen = { vm.openFolder(qp.path, pushCurrentToStack = false) },
+                                    onLocateLastInFolder = {
+                                        if (qp.lastAnchorMediaId.isNotBlank()) {
+                                            vm.openFolder(
+                                                path = qp.path,
+                                                pushCurrentToStack = false,
+                                                locateMediaId = qp.lastAnchorMediaId,
+                                                locateMediaName = qp.lastAnchorMediaName
+                                            )
+                                        } else {
+                                            vm.openFolder(qp.path, pushCurrentToStack = false)
+                                        }
+                                    },
+                                    onTogglePin = { vm.togglePinQuickPath(qp) },
+                                    onRemove = { vm.removeQuickPath(qp.id) }
+                                )
+                            }
                         }
 
                         item(key = "browse_pc_drives_btn") {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .obsidianSpecularCard(cornerRadius = 18.dp, selected = false, fillAlpha = 0.05f)
+                                    .obsidianSpecularCard(cornerRadius = 18.dp, selected = false)
                                     .tactileGlassClickable(
                                         isParentScrollingProvider = { mainListState.isScrollInProgress },
                                         onClick = {
@@ -316,16 +341,19 @@ fun HomePathsScreen(vm: MainViewModel) {
                                 Box(
                                     modifier = Modifier
                                         .size(38.dp)
-                                        .obsidianSpecularCard(cornerRadius = 11.dp, selected = false, fillAlpha = 0.10f),
+                                        .obsidianSpecularCard(cornerRadius = 11.dp, selected = false),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.Storage, contentDescription = null, tint = Color.White.copy(alpha = 0.88f), modifier = Modifier.size(19.dp))
+                                    Icon(Icons.Rounded.Storage, contentDescription = null, tint = art.chromeFg.copy(alpha = 0.88f), modifier = Modifier.size(19.dp))
                                 }
                                 Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("浏览此电脑全部磁盘", color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                                    Text("从手机直接展开电脑磁盘目录树，一键打开或加入快捷访问", color = TextMuted, fontSize = 11.sp)
-                                }
+                                Text(
+                                    text = "浏览电脑磁盘",
+                                    color = TextPrimary,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = TextMuted)
                             }
                         }
@@ -333,7 +361,7 @@ fun HomePathsScreen(vm: MainViewModel) {
                 }
             }
 
-            // LAYER 2: Wafer-Thin High-Gloss Liquid Glass Top Header Island
+            // LAYER 2: Liquid Glass Top Header Island
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -353,28 +381,39 @@ fun HomePathsScreen(vm: MainViewModel) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "风风影影 V1.0",
                                 color = TextPrimary,
-                                style = GlassTextStyle.copy(letterSpacing = 0.4.sp),
-                                fontSize = 17.5.sp,
-                                fontWeight = FontWeight.Bold
+                                style = GlassTextStyle,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
                             )
                             Text(
-                                text = "局域网原画零损流媒体 · 声学静默引擎",
-                                color = TextSecondary,
+                                text = settings.artStyle.label,
+                                color = TextMuted,
                                 style = GlassTextStyle,
-                                fontSize = 10.5.sp
+                                fontSize = 10.5.sp,
+                                maxLines = 1
                             )
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        val activePillIconCol = if (
+                            art.mode == ArtStyleMode.HUB_STYLE ||
+                                art.mode == ArtStyleMode.SWISS_INTERNATIONAL ||
+                                art.mode == ArtStyleMode.SOCIALIST_REALISM ||
+                                art.mode == ArtStyleMode.CONSTRUCTIVISM ||
+                                art.mode == ArtStyleMode.GENTLE_EYECARE ||
+                                art.mode == ArtStyleMode.RADIANT_WHITE
+                        ) art.onAccentPrimary else art.chromeFg
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             RefractiveFilterCapsule(
                                 text = "定位",
                                 selected = true,
                                 leadingContent = {
-                                    Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.5.dp))
+                                    Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = activePillIconCol, modifier = Modifier.size(13.dp))
                                 },
                                 onClick = { vm.triggerOneTapHistoryLocate() }
                             )
@@ -382,18 +421,34 @@ fun HomePathsScreen(vm: MainViewModel) {
                                 text = "历史",
                                 selected = false,
                                 leadingContent = {
-                                    Icon(Icons.Rounded.History, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.5.dp))
+                                    Icon(Icons.Rounded.History, contentDescription = null, tint = art.chromeFg, modifier = Modifier.size(13.dp))
                                 },
                                 onClick = {
                                     vm.refreshHomeData()
                                     showHistorySheet = true
                                 }
                             )
+                            RefractiveFilterCapsule(
+                                text = "外观",
+                                selected = false,
+                                leadingContent = {
+                                    Icon(Icons.Rounded.Palette, contentDescription = null, tint = art.chromeFg, modifier = Modifier.size(13.dp))
+                                },
+                                onClick = { showAppearanceSheet = true }
+                            )
                         }
                     }
                 }
             }
         }
+    }
+
+    if (showAppearanceSheet) {
+        ViewSettingsBottomSheet(
+            settings = settings,
+            onUpdateSettings = { updater -> vm.prefs.updateSettings(updater) },
+            onDismiss = { showAppearanceSheet = false }
+        )
     }
 
     if (showConnectionSheet) {
@@ -466,9 +521,6 @@ fun HomePathsScreen(vm: MainViewModel) {
     }
 }
 
-/**
- * Precision Telemetry Optical Link Card (replaces generic flat server status box with geometric pulse rings).
- */
 @Composable
 private fun ConnectionBannerCard(
     endpoint: ServerEndpoint?,
@@ -479,6 +531,7 @@ private fun ConnectionBannerCard(
     onReconnect: () -> Unit,
     onOpenModes: () -> Unit
 ) {
+    val art = LocalArtTheme.current
     val pulseTransition = rememberInfiniteTransition(label = "linkPulse")
     val ringPhase by pulseTransition.animateFloat(
         initialValue = 0.25f,
@@ -486,41 +539,44 @@ private fun ConnectionBannerCard(
         animationSpec = infiniteRepeatable(tween(2200), RepeatMode.Restart),
         label = "ringPhase"
     )
+    val dotOnline = art.accentPrimary
+    val dotOffline = WatchRuby
+    val ringBase = art.rimColor
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .obsidianSpecularCard(cornerRadius = 20.dp, selected = endpoint != null, fillAlpha = if (endpoint != null) 0.08f else 0.04f)
+            .obsidianSpecularCard(cornerRadius = 20.dp, selected = false)
             .tactileGlassClickable(isParentScrollingProvider = isScrolling, onClick = onOpenModes)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(42.dp),
+            modifier = Modifier.size(40.dp),
             contentAlignment = Alignment.Center
         ) {
             if (connecting) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 1.8.dp, color = Color.White)
+                CircularProgressIndicator(modifier = Modifier.size(19.dp), strokeWidth = 1.8.dp, color = art.accentPrimary)
             } else {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val c = Offset(size.width * 0.5f, size.height * 0.5f)
-                    val maxR = size.minDimension * 0.46f
+                    val maxR = size.minDimension * 0.45f
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.10f),
+                        color = ringBase.copy(alpha = 0.16f),
                         radius = maxR,
                         center = c,
                         style = Stroke(width = 0.75.dp.toPx())
                     )
                     if (endpoint != null) {
                         drawCircle(
-                            color = Color.White.copy(alpha = (1f - ringPhase) * 0.34f),
+                            color = dotOnline.copy(alpha = (1f - ringPhase) * 0.36f),
                             radius = maxR * ringPhase,
                             center = c,
                             style = Stroke(width = 0.9.dp.toPx())
                         )
-                        drawCircle(color = Color.White, radius = 3.6.dp.toPx(), center = c)
+                        drawCircle(color = dotOnline, radius = 3.6.dp.toPx(), center = c)
                     } else {
-                        drawCircle(color = WatchRuby.copy(alpha = 0.85f), radius = 3.6.dp.toPx(), center = c)
+                        drawCircle(color = dotOffline, radius = 3.6.dp.toPx(), center = c)
                     }
                 }
             }
@@ -540,7 +596,7 @@ private fun ConnectionBannerCard(
                     Spacer(Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
-                            .obsidianSpecularCard(cornerRadius = 99.dp, selected = false, fillAlpha = 0.12f)
+                            .obsidianSpecularCard(cornerRadius = 99.dp, selected = false)
                             .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
@@ -554,7 +610,7 @@ private fun ConnectionBannerCard(
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "${endpoint.mode.title} · ${endpoint.host}:${endpoint.port}",
+                    text = "${endpoint.host}:${endpoint.port}",
                     color = TextMuted,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     fontSize = 11.sp,
@@ -562,21 +618,20 @@ private fun ConnectionBannerCard(
                     overflow = TextOverflow.Ellipsis
                 )
             } else if (connecting) {
-                Text("正在同 Wi-Fi 自动发现电脑端...", color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                Text("UDP 信标与局域网高速探测中", color = TextMuted, fontSize = 11.sp)
+                Text("正在连接电脑…", color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
             } else {
-                Text("暂未连接到电脑端", color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-                Text(error ?: "点击重试自动发现或手动输入 IP", color = TextMuted, fontSize = 11.sp)
+                Text("没连上电脑", color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(error ?: "确认与电脑在同一 Wi-Fi，或手动填 IP", color = TextMuted, fontSize = 11.sp)
             }
         }
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .obsidianSpecularCard(cornerRadius = 99.dp, selected = false, fillAlpha = 0.08f)
+                .obsidianSpecularCard(cornerRadius = 99.dp, selected = false)
                 .tactileGlassClickable(isParentScrollingProvider = isScrolling, onClick = onReconnect),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Rounded.Refresh, contentDescription = "重连", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(17.5.dp))
+            Icon(Icons.Rounded.Refresh, contentDescription = "重连", tint = art.chromeFg.copy(alpha = 0.85f), modifier = Modifier.size(17.5.dp))
         }
     }
 }
@@ -589,6 +644,7 @@ private fun RecentMiniCard(
     onPlay: () -> Unit,
     onLocate: () -> Unit
 ) {
+    val art = LocalArtTheme.current
     val wp = remember(entry) {
         WatchProgress(entry.lastPosMs, entry.watchedRatio, entry.updatedMs, entry.intervals)
     }
@@ -618,7 +674,8 @@ private fun RecentMiniCard(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
-                    .obsidianSpecularCard(cornerRadius = 99.dp, selected = true, fillAlpha = 0.20f)
+                    .clip(RoundedCornerShape((99f * art.cornerScale).coerceAtLeast(2f).dp))
+                    .background(Color(0xA6080A0F))
                     .tactileGlassClickable(isParentScrollingProvider = isScrolling, onClick = onLocate)
                     .padding(horizontal = 7.5.dp, vertical = 2.5.dp)
             ) {
@@ -669,10 +726,11 @@ private fun QuickPathCard(
     onTogglePin: () -> Unit,
     onRemove: () -> Unit
 ) {
+    val art = LocalArtTheme.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .obsidianSpecularCard(cornerRadius = 19.dp, selected = item.pinned, fillAlpha = if (item.pinned) 0.10f else 0.05f)
+            .obsidianSpecularCard(cornerRadius = 19.dp, selected = false)
             .tactileGlassClickable(isParentScrollingProvider = isScrolling, onClick = onOpen)
             .padding(11.5.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -680,7 +738,7 @@ private fun QuickPathCard(
         Box(
             modifier = Modifier
                 .size(66.dp)
-                .obsidianSpecularCard(cornerRadius = 13.dp, selected = false, fillAlpha = 0.09f),
+                .obsidianSpecularCard(cornerRadius = 13.dp, selected = false),
             contentAlignment = Alignment.Center
         ) {
             if (coverUrl != null) {
@@ -691,7 +749,7 @@ private fun QuickPathCard(
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                Icon(Icons.Rounded.Folder, contentDescription = null, tint = Color.White.copy(alpha = 0.78f), modifier = Modifier.size(26.dp))
+                Icon(Icons.Rounded.Folder, contentDescription = null, tint = art.chromeFg.copy(alpha = 0.78f), modifier = Modifier.size(26.dp))
             }
         }
 
@@ -723,7 +781,7 @@ private fun QuickPathCard(
             val metaText = buildList {
                 add("视频 ${item.videoCount}")
                 add("图片 ${item.imageCount}")
-                if (item.subFolderCount > 0) add("子夹 ${item.subFolderCount}")
+                if (item.subFolderCount > 0) add("子文件夹 ${item.subFolderCount}")
             }.joinToString(" · ")
             Text(
                 text = metaText,
@@ -736,12 +794,12 @@ private fun QuickPathCard(
                 Spacer(Modifier.height(5.dp))
                 Row(
                     modifier = Modifier
-                        .obsidianSpecularCard(cornerRadius = 99.dp, selected = false, fillAlpha = 0.11f)
+                        .obsidianSpecularCard(cornerRadius = 99.dp, selected = false)
                         .tactileGlassClickable(isParentScrollingProvider = isScrolling, onClick = onLocateLastInFolder)
                         .padding(horizontal = 8.5.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+                    Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = art.chromeFg, modifier = Modifier.size(11.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = "上次 · ${item.lastAnchorMediaName}",
@@ -764,7 +822,7 @@ private fun QuickPathCard(
                 Icon(
                     imageVector = Icons.Rounded.PushPin,
                     contentDescription = "置顶",
-                    tint = if (item.pinned) Color.White else TextMuted,
+                    tint = if (item.pinned) art.accentPrimary else TextMuted,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -794,25 +852,21 @@ fun InAppDirectUpdateCard(
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val art = LocalArtTheme.current
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .obsidianSpecularCard(cornerRadius = 18.dp, selected = true, fillAlpha = 0.14f)
-            .tactileGlassClickable(
-                enabled = status !is OtaUpdateStatus.Downloading,
-                isParentScrollingProvider = isScrolling,
-                onClick = {
-                    if (status is OtaUpdateStatus.Error) onDismissError()
-                    onStartUpdate()
-                }
-            )
+            .obsidianSpecularCard(cornerRadius = 18.dp, selected = false)
             .padding(horizontal = 14.dp, vertical = 11.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(
                 imageVector = Icons.Rounded.SystemUpdate,
                 contentDescription = null,
-                tint = Color.White,
+                tint = art.accentPrimary,
                 modifier = Modifier.size(19.dp)
             )
             Spacer(Modifier.width(10.dp))
@@ -820,14 +874,14 @@ fun InAppDirectUpdateCard(
                 when (status) {
                     is OtaUpdateStatus.Downloading -> {
                         Text(
-                            text = "正在应用内拉取更新 ${status.percent}%",
+                            text = "正在下载更新 ${status.percent}%",
                             color = TextPrimary,
                             style = TextStyle(fontFeatureSettings = "tnum"),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = String.format("%.2f / %.2f MB · 下载完成自动调起安装", status.downloadedMb, status.totalMb),
+                            text = String.format("%.2f / %.2f MB", status.downloadedMb, status.totalMb),
                             color = TextSecondary,
                             style = TextStyle(fontFeatureSettings = "tnum"),
                             fontSize = 11.sp
@@ -835,7 +889,7 @@ fun InAppDirectUpdateCard(
                     }
                     OtaUpdateStatus.WaitingInstallPermission -> {
                         Text(
-                            text = "请开启「允许来自此来源的应用」后返回自动安装",
+                            text = "允许安装未知应用后将自动继续",
                             color = TextPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
@@ -843,7 +897,7 @@ fun InAppDirectUpdateCard(
                     }
                     is OtaUpdateStatus.Error -> {
                         Text(
-                            text = "更新未完成：${status.message}（点击重试）",
+                            text = "下载失败：${status.message}",
                             color = WatchRuby,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Medium
@@ -851,17 +905,32 @@ fun InAppDirectUpdateCard(
                     }
                     OtaUpdateStatus.Idle -> {
                         Text(
-                            text = "发现新版本 v$serverVersion · 点击应用内直接升级",
+                            text = "有新版本 V$serverVersion",
                             color = TextPrimary,
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Text(
-                            text = "免浏览器免扫码，直接拉取电脑端最新包无缝覆盖",
-                            color = TextMuted,
-                            fontSize = 11.sp
-                        )
                     }
+                }
+            }
+            if (status is OtaUpdateStatus.Idle || status is OtaUpdateStatus.Error) {
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape((10f * art.cornerScale).coerceAtLeast(0f).dp))
+                        .background(art.accentPrimary)
+                        .tactileGlassClickable(isParentScrollingProvider = isScrolling) {
+                            if (status is OtaUpdateStatus.Error) onDismissError()
+                            onStartUpdate()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = if (status is OtaUpdateStatus.Error) "重试" else "更新",
+                        color = art.onAccentPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
@@ -872,13 +941,13 @@ fun InAppDirectUpdateCard(
                     .fillMaxWidth()
                     .height(3.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(Color.White.copy(alpha = 0.14f))
+                    .background(art.rimColor.copy(alpha = 0.16f))
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth((status.percent / 100f).coerceIn(0.02f, 1f))
                         .fillMaxHeight()
-                        .background(Color.White)
+                        .background(art.accentPrimary)
                 )
             }
         }
@@ -898,6 +967,7 @@ private fun ConnectionModesSheet(
     onTriggerInAppUpdate: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val art = LocalArtTheme.current
     var hostInput by remember { mutableStateOf(savedManualHost) }
     var portInput by remember { mutableStateOf(savedManualPort.toString()) }
     var expandManual by remember { mutableStateOf(false) }
@@ -922,13 +992,16 @@ private fun ConnectionModesSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             SheetGlassHeader(
-                title = "连接通道管理",
-                subtitle = "默认启用同 Wi-Fi 自动发现零配置直连",
+                title = "连接方式",
                 onClose = onDismiss
             )
 
             ConnectionMode.entries.forEach { mode ->
                 val isCurrent = currentEndpoint?.mode == mode || (currentEndpoint == null && mode == ConnectionMode.WIFI_AUTO)
+                val isHubSel = isCurrent && mode.implemented && art.mode == ArtStyleMode.HUB_STYLE
+                val fgMain = if (isHubSel) art.onAccentPrimary else (if (mode.implemented) TextPrimary else TextMuted)
+                val fgSub = if (isHubSel) art.onAccentPrimary.copy(alpha = 0.72f) else TextMuted
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -947,26 +1020,18 @@ private fun ConnectionModesSheet(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = mode.title,
-                                color = if (mode.implemented) TextPrimary else TextMuted,
+                                color = fgMain,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
                             )
-                            Text(text = mode.subtitle, color = TextMuted, fontSize = 11.sp)
+                            Text(text = mode.subtitle, color = fgSub, fontSize = 11.sp)
                         }
-                        Box(
-                            modifier = Modifier
-                                .obsidianSpecularCard(cornerRadius = 99.dp, selected = isCurrent && mode.implemented, fillAlpha = 0.12f)
-                                .padding(horizontal = 8.5.dp, vertical = 3.dp)
-                        ) {
+                        if (!mode.implemented || isCurrent) {
                             Text(
-                                text = when {
-                                    !mode.implemented -> "预留"
-                                    isCurrent -> "当前"
-                                    else -> "可用"
-                                },
-                                color = if (mode.implemented) TextPrimary else TextMuted,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Medium
+                                text = if (!mode.implemented) "未开放" else "当前",
+                                color = fgMain,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -977,8 +1042,8 @@ private fun ConnectionModesSheet(
                             SpatialTextField(
                                 value = hostInput,
                                 onValueChange = { hostInput = it },
-                                label = "电脑局域网 IP",
-                                placeholder = "例如 192.168.2.15",
+                                label = "电脑 IP",
+                                placeholder = "192.168.2.15",
                                 modifier = Modifier.weight(1f)
                             )
                             SpatialTextField(
@@ -991,7 +1056,7 @@ private fun ConnectionModesSheet(
                         }
                         Spacer(Modifier.height(10.dp))
                         SpatialPrimaryButton(
-                            text = "立即直连该电脑",
+                            text = "连接",
                             enabled = hostInput.isNotBlank(),
                             onClick = {
                                 if (hostInput.isNotBlank()) {
@@ -1008,7 +1073,7 @@ private fun ConnectionModesSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .obsidianSpecularCard(cornerRadius = 17.dp, selected = false, fillAlpha = 0.08f)
+                        .obsidianSpecularCard(cornerRadius = 17.dp, selected = false)
                         .tactileGlassClickable(
                             enabled = otaStatus !is OtaUpdateStatus.Downloading,
                             onClick = onTriggerInAppUpdate
@@ -1016,22 +1081,22 @@ private fun ConnectionModesSheet(
                         .padding(13.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                    Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = art.chromeFg, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "应用内直接同步更新客户端",
+                            text = "检查并安装新版本",
                             color = TextPrimary,
                             fontSize = 13.5.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "本机 v$currentAppVersion · 服务端 v${currentEndpoint.version}（免网页直装）",
+                            text = "本机 V$currentAppVersion · 电脑端 V${currentEndpoint.version}",
                             color = TextMuted,
                             fontSize = 11.sp
                         )
                     }
-                    Text("立即同步", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("更新", color = art.accentPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -1049,6 +1114,7 @@ private fun PcFolderPickerSheet(
     onAddQuickPath: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val art = LocalArtTheme.current
     val drives by vm.drives.collectAsState()
     val scope = rememberCoroutineScope()
     var browsingPath by remember { mutableStateOf("") }
@@ -1056,10 +1122,12 @@ private fun PcFolderPickerSheet(
     var subFolders by remember { mutableStateOf<List<FolderItem>>(emptyList()) }
     var aliasInput by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var pickerError by remember { mutableStateOf<String?>(null) }
 
     fun navigateInto(target: String) {
         scope.launch {
             loading = true
+            pickerError = null
             runCatching {
                 val (cur, par, list) = vm.api.browseServerFolders(endpoint, target)
                 browsingPath = cur
@@ -1067,6 +1135,8 @@ private fun PcFolderPickerSheet(
                 subFolders = list
                 val leaf = cur.trimEnd('\\').substringAfterLast('\\').ifEmpty { cur }
                 aliasInput = leaf
+            }.onFailure { err ->
+                pickerError = err.message ?: "读取文件夹失败"
             }
             loading = false
         }
@@ -1093,20 +1163,19 @@ private fun PcFolderPickerSheet(
                         modifier = Modifier
                             .padding(end = 8.dp, bottom = 8.dp)
                             .size(36.dp)
-                            .obsidianSpecularCard(cornerRadius = 99.dp, selected = false, fillAlpha = 0.10f)
+                            .obsidianSpecularCard(cornerRadius = 99.dp, selected = false)
                             .tactileGlassClickable {
                                 if (parentPath.isNotEmpty()) navigateInto(parentPath)
                                 else browsingPath = ""
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "上级", tint = TextPrimary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "上级", tint = art.chromeFg, modifier = Modifier.size(18.dp))
                     }
                 }
                 Box(modifier = Modifier.weight(1f)) {
                     SheetGlassHeader(
-                        title = if (browsingPath.isEmpty()) "选择电脑磁盘" else browsingPath,
-                        subtitle = if (browsingPath.isEmpty()) "点选盘符展开目录树，任意目录均可一键加入快捷访问" else "可继续进入子文件夹，或直接收藏当前目录",
+                        title = if (browsingPath.isEmpty()) "选择文件夹" else browsingPath,
                         onClose = onDismiss
                     )
                 }
@@ -1116,14 +1185,14 @@ private fun PcFolderPickerSheet(
                 SpatialTextField(
                     value = aliasInput,
                     onValueChange = { aliasInput = it },
-                    label = "快捷列表显示名称",
-                    placeholder = "输入自定义别名",
+                    label = "备注名",
+                    placeholder = "留空则用文件夹名",
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(9.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SpatialPrimaryButton(
-                        text = "添加到快捷列表",
+                        text = "加入快捷路径",
                         onClick = { onAddQuickPath(browsingPath, aliasInput.trim()) },
                         modifier = Modifier.weight(1f)
                     )
@@ -1132,6 +1201,23 @@ private fun PcFolderPickerSheet(
                         onClick = { onOpenDirectly(browsingPath) },
                         modifier = Modifier.weight(1f)
                     )
+                }
+            }
+
+            if (pickerError != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .obsidianSpecularCard(cornerRadius = 14.dp, selected = false)
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(pickerError ?: "", color = WatchRuby, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
+                    if (browsingPath.isNotEmpty()) {
+                        SpatialSecondaryButton(text = "重试", onClick = { navigateInto(browsingPath) })
+                    }
                 }
             }
 
@@ -1177,15 +1263,26 @@ private fun PcFolderPickerSheet(
                                     .fillMaxWidth()
                                     .height(3.dp)
                                     .clip(RoundedCornerShape(99.dp))
-                                    .background(Color.White.copy(alpha = 0.10f))
+                                    .background(art.rimColor.copy(alpha = 0.14f))
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth(usedRatio)
                                         .fillMaxHeight()
-                                        .background(Color.White.copy(alpha = 0.78f))
+                                        .background(art.accentPrimary)
                                 )
                             }
+                        }
+                    }
+                } else if (!loading && subFolders.isEmpty()) {
+                    item(key = "leaf_notice") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 28.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("此文件夹下无子文件夹", color = TextMuted, fontSize = 13.sp)
                         }
                     }
                 } else {
@@ -1201,7 +1298,7 @@ private fun PcFolderPickerSheet(
                                 .padding(horizontal = 13.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.Folder, contentDescription = null, tint = Color.White.copy(alpha = 0.80f), modifier = Modifier.size(19.dp))
+                            Icon(Icons.Rounded.Folder, contentDescription = null, tint = art.chromeFg.copy(alpha = 0.80f), modifier = Modifier.size(19.dp))
                             Spacer(Modifier.width(10.dp))
                             Text(
                                 text = sf.name,

@@ -1,6 +1,8 @@
 package com.lanmediabrowser
 
+import androidx.compose.ui.graphics.luminance
 import com.lanmediabrowser.data.api.ViewportBandwidthScheduler
+import com.lanmediabrowser.data.model.ArtStyleMode
 import com.lanmediabrowser.data.model.FilterState
 import com.lanmediabrowser.data.model.LongTermBrowserSettings
 import com.lanmediabrowser.data.model.MediaItem
@@ -12,6 +14,7 @@ import com.lanmediabrowser.data.model.WatchProgress
 import com.lanmediabrowser.data.model.WatchedInterval
 import com.lanmediabrowser.ui.components.FloatingMinimapPhysics
 import com.lanmediabrowser.ui.components.MinimalColorBlockSpec
+import com.lanmediabrowser.ui.theme.artThemeFor
 import com.lanmediabrowser.util.FuzzyMatcher
 import com.lanmediabrowser.util.WatchIntervalTracker
 import org.junit.Assert.assertEquals
@@ -170,5 +173,29 @@ class CoreLogicTest {
         // Relaxing finger from +90dp back toward +50dp (fingerDeltaDp = -8dp) must STILL scroll forward (> 0), never jerk backward!
         val dRelaxing = FloatingMinimapPhysics.computeLinearAccelScrollDeltaPx(50f, -8f, dt, 3f)
         assertTrue("Relaxing thumb toward center smoothly decelerates without backward jerk", dRelaxing > 0f)
+    }
+
+    @Test
+    fun testNineArtStyleModesContrastAndGeometry() {
+        assertEquals(9, ArtStyleMode.entries.size)
+        assertEquals(ArtStyleMode.OBSIDIAN_CRYSTAL, LongTermBrowserSettings().artStyle)
+
+        for (mode in ArtStyleMode.entries) {
+            val spec = artThemeFor(mode)
+            assertEquals(mode, spec.mode)
+            val bgLum = spec.canvasBg.luminance()
+            val fgLum = spec.textPrimary.luminance()
+            if (spec.isLight) {
+                assertTrue("${mode.name} background should be bright", bgLum > 0.65f)
+                assertTrue("${mode.name} primary ink should be dark", fgLum < 0.08f)
+            } else {
+                assertTrue("${mode.name} background should be dark", bgLum < 0.06f)
+                assertTrue("${mode.name} primary text should be bright", fgLum > 0.60f)
+            }
+        }
+
+        assertEquals(0f, artThemeFor(ArtStyleMode.SWISS_INTERNATIONAL).cornerScale, 0.001f)
+        assertEquals(0f, artThemeFor(ArtStyleMode.CONSTRUCTIVISM).cornerScale, 0.001f)
+        assertTrue(artThemeFor(ArtStyleMode.HUB_STYLE).onAccentPrimary.luminance() < 0.01f)
     }
 }
