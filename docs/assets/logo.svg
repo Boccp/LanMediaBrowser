@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="obsidianBg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141822"/>
+      <stop offset="48%" stop-color="#080A0F"/>
+      <stop offset="100%" stop-color="#050609"/>
+    </linearGradient>
+    <radialGradient id="topSheen" cx="28%" cy="18%" r="72%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#06070A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glassPaneL" x1="28" y1="30" x2="70" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="45%" stop-color="#E2E8F0" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="rimGloss" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="22%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="78%" stop-color="#FFFFFF" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.62"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#obsidianBg)"/>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#topSheen)"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="29.4" stroke="url(#rimGloss)" stroke-width="1.2"/>
+
+  <!-- Left Asymmetric Cinema Lens -->
+  <rect x="28" y="30" width="42" height="54" rx="10" fill="url(#glassPaneL)" stroke="url(#rimGloss)" stroke-width="1.3"/>
+  <path d="M44.5 47.2C44.5 45.8 46.0 44.9 47.2 45.7L58.4 52.5C59.5 53.2 59.5 54.8 58.4 55.5L47.2 62.3C46.0 63.1 44.5 62.2 44.5 60.8V47.2Z" fill="#F8FAFC"/>
+
+  <!-- Right Top Glass Capsule -->
+  <rect x="76" y="30" width="24" height="26" rx="8" fill="url(#glassPaneL)" stroke="url(#rimGloss)" stroke-width="1.1"/>
+
+  <!-- Right Bottom WatchCompletionGlyph (Ruby + White Center Dot) -->
+  <rect x="76" y="62" width="24" height="22" rx="7.5" fill="#FF3B5C" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1"/>
+  <circle cx="88" cy="73" r="3.4" fill="#FFFFFF"/>
+
+  <!-- Discontinuous Watch Timeline Hairline -->
+  <rect x="28" y="92" width="24" height="4.2" rx="2.1" fill="#FF3B5C"/>
+  <rect x="57" y="92" width="17" height="4.2" rx="2.1" fill="#FFFFFF" fill-opacity="0.26"/>
+  <rect x="79" y="92" width="21" height="4.2" rx="2.1" fill="#FF3B5C" fill-opacity="0.88"/>
+</svg>

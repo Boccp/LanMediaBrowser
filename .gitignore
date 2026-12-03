@@ -1,0 +1,14 @@
+out/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/*.iml
+.idea/
+.vscode/
+.github_token
+*.keystore
+*.jks
+*.tmp
+Thumbs.db
+.DS_Store

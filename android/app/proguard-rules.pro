@@ -1,0 +1,4 @@
+-keep class com.lanmediabrowser.data.model.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-keepattributes Signature, InnerClasses, EnclosingMethod
