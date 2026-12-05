@@ -412,8 +412,8 @@ fun MediaThumbnailCard(
     }
 
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed && !isPreviewingThis) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed && !isPreviewingThis) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "cardPressScale"
     )
 
@@ -487,10 +487,11 @@ fun MediaThumbnailCard(
             val highlightedTitle = remember(item.name, highlightQuery, art.accentPrimary) {
                 buildHighlightedFilename(item.name, highlightQuery, art.accentPrimary, art.onAccentPrimary)
             }
+            val neutralImageRim = if (art.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.10f)
             val borderCol = when {
                 isHighlightedLocator -> WatchRuby.copy(alpha = pulseAlpha)
                 isPreviewingThis -> art.chromeFg
-                else -> art.rimColor.copy(alpha = 0.18f)
+                else -> neutralImageRim
             }
             Box(
                 modifier = modifier
@@ -598,8 +599,13 @@ fun MediaThumbnailCard(
                     modifier = Modifier
                         .width(128.dp)
                         .height(78.dp)
-                        .clip(RoundedCornerShape((11f * cs).coerceAtLeast(0f).dp))
+                        .clip(RoundedCornerShape((8f * cs).coerceAtLeast(0f).dp))
                         .background(Color(0xFF080A0E))
+                        .border(
+                            0.75.dp,
+                            if (art.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.10f),
+                            RoundedCornerShape((8f * cs).coerceAtLeast(0f).dp)
+                        )
                 ) {
                     ThumbnailMediaSurface(
                         item = item,

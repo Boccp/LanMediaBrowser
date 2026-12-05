@@ -173,7 +173,7 @@ fun RefractiveFilterCapsule(
         shadowElevation = 4.dp,
         modifier = modifier.tactileGlassClickable(
             isParentScrollingProvider = isScrolling,
-            pressScale = 0.94f,
+            pressScale = 0.96f,
             onClick = onClick
         )
     ) {
@@ -278,7 +278,7 @@ fun SpatialChoicePill(
             .obsidianSpecularCard(cornerRadius = 99.dp, selected = selected)
             .tactileGlassClickable(
                 isParentScrollingProvider = isScrolling,
-                pressScale = 0.95f,
+                pressScale = 0.96f,
                 onClick = onClick
             )
             .padding(horizontal = 13.dp, vertical = 7.5.dp),
@@ -406,7 +406,7 @@ fun SpatialSegmentedControl(
         val segWidth = maxWidth / options.size
         val targetOffset by animateDpAsState(
             targetValue = segWidth * safeIdx,
-            animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
+            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
             label = "segSlide"
         )
 

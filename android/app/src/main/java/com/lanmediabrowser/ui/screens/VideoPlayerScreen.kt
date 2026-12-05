@@ -1105,7 +1105,7 @@ fun VideoPlayerScreen(
                                 Text(
                                     text = Formatters.formatDuration(if (isScrubbing) scrubTargetMs else positionMs),
                                     color = Color.White,
-                                    style = CinemaTextStyle,
+                                    style = CinemaTextStyle.copy(fontFeatureSettings = "tnum"),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -1148,7 +1148,7 @@ fun VideoPlayerScreen(
                                 Text(
                                     text = Formatters.formatDuration(durationMs),
                                     color = CinemaStageSub,
-                                    style = CinemaTextStyle,
+                                    style = CinemaTextStyle.copy(fontFeatureSettings = "tnum"),
                                     fontSize = 12.sp
                                 )
                             }
@@ -1193,14 +1193,16 @@ fun VideoPlayerScreen(
                                             .size(44.dp)
                                             .clip(CircleShape)
                                             .background(Color.White.copy(alpha = 0.90f))
-                                            .tactileGlassClickable(pressScale = 0.90f) { togglePlayOrReplay() },
+                                            .tactileGlassClickable(pressScale = 0.96f) { togglePlayOrReplay() },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                             contentDescription = "播放暂停",
                                             tint = Color(0xFF07090D),
-                                            modifier = Modifier.size(26.dp)
+                                            modifier = Modifier
+                                                .size(26.dp)
+                                                .offset(x = if (isPlaying) 0.dp else 1.5.dp)
                                         )
                                     }
 
@@ -1616,14 +1618,14 @@ private fun TimelineTargetPreviewCard(
                 Text(
                     text = Formatters.formatDuration(targetMs),
                     color = Color.White,
-                    style = CinemaTextStyle,
+                    style = CinemaTextStyle.copy(fontFeatureSettings = "tnum"),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "($deltaStr)",
                     color = CinemaStageSub,
-                    style = CinemaTextStyle,
+                    style = CinemaTextStyle.copy(fontFeatureSettings = "tnum"),
                     fontSize = 11.sp
                 )
                 if (precisionGear < 0.99f) {

@@ -369,14 +369,14 @@ fun Modifier.tactileGlassClickable(
     enabled: Boolean = true,
     isParentScrollingProvider: (() -> Boolean)? = null,
     parentScrollOffsetProvider: (() -> Float)? = null,
-    pressScale: Float = 0.95f,
+    pressScale: Float = 0.96f,
     onClick: () -> Unit
 ): Modifier {
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) pressScale else 1f,
         animationSpec = spring(
-            dampingRatio = 0.72f,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium
         ),
         label = "glassPressScale"

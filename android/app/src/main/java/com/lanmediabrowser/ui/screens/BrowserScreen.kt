@@ -615,7 +615,7 @@ fun BrowserScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(pItem.aspectRatio.coerceIn(1.1f, 1.85f))
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape((12f * art.cornerScale).coerceAtLeast(0f).dp))
                                     .background(Color.Black)
                             ) {
                                 AsyncImage(
@@ -841,7 +841,7 @@ private fun CompactSubFolderCard(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .obsidianSpecularCard(cornerRadius = 10.dp, selected = false, fillAlpha = 0.10f),
+                    .obsidianSpecularCard(cornerRadius = 9.dp, selected = false, fillAlpha = 0.10f),
                 contentAlignment = Alignment.Center
             ) {
                 if (coverUrl != null) {

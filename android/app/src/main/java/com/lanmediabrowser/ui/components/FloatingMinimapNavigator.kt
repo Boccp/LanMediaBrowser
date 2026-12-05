@@ -402,8 +402,8 @@ fun FloatingMinimapOverlay(
 
         AnimatedVisibility(
             visible = expanded,
-            enter = fadeIn() + scaleIn(initialScale = 0.90f, transformOrigin = TransformOrigin(0.95f, 0.5f)),
-            exit = fadeOut() + scaleOut(targetScale = 0.90f, transformOrigin = TransformOrigin(0.95f, 0.5f)),
+            enter = fadeIn() + scaleIn(initialScale = 0.97f, transformOrigin = TransformOrigin(0.95f, 0.5f)),
+            exit = fadeOut() + scaleOut(targetScale = 0.98f, transformOrigin = TransformOrigin(0.95f, 0.5f)),
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset { IntOffset(0, expandedTopPx) }

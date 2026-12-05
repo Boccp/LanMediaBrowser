@@ -25,6 +25,15 @@
       --btn-primary-fg: #08090c;
       --btn-primary-hover: #dbe3ee;
       --max-w: 980px;
+      --sw-obsidian-a: #06070a; --sw-obsidian-b: #11151f; --sw-obsidian-c: #ff3b5c;
+      --sw-radiant-a: #f4f6fa; --sw-radiant-b: #ffffff; --sw-radiant-c: #e11d48;
+      --sw-socialist-a: #f3efea; --sw-socialist-b: #faf8f5; --sw-socialist-c: #b81d18;
+      --sw-swiss-a: #f0f0ec; --sw-swiss-b: #0d0d0d; --sw-swiss-c: #e62e25;
+      --sw-eyecare-a: #e5e2d5; --sw-eyecare-b: #282d27; --sw-eyecare-c: #3e6b50;
+      --sw-hub-a: #000000; --sw-hub-b: #1a1a1a; --sw-hub-c: #ff9900;
+      --sw-construct-a: #131210; --sw-construct-b: #efe9dc; --sw-construct-c: #d9251d;
+      --sw-ash-a: #1b1d20; --sw-ash-b: #26292e; --sw-ash-c: #8a99ad;
+      --sw-reflect-a: #070a10; --sw-reflect-b: #111826; --sw-reflect-c: #67c6f5;
     }
 
     *, *::before, *::after {
@@ -42,7 +51,9 @@
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
       scroll-behavior: smooth;
+      overflow-x: clip;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -168,6 +179,9 @@
       line-height: 1.2;
       letter-spacing: -0.02em;
       font-weight: 680;
+      text-wrap: balance;
+      overflow-wrap: break-word;
+      min-width: 0;
     }
 
     .lead {
@@ -175,6 +189,7 @@
       max-width: 640px;
       color: var(--fg-sub);
       font-size: 0.98rem;
+      text-wrap: pretty;
     }
 
     .actions {
@@ -255,6 +270,9 @@
       font-size: 1.22rem;
       font-weight: 640;
       letter-spacing: -0.01em;
+      text-wrap: balance;
+      overflow-wrap: break-word;
+      min-width: 0;
     }
 
     .section-note {
@@ -262,6 +280,7 @@
       color: var(--fg-sub);
       font-size: 0.9rem;
       max-width: 660px;
+      text-wrap: pretty;
     }
 
     /* Accessible Tabs */
@@ -407,6 +426,12 @@
       margin: 0;
       color: var(--fg-sub);
       font-size: 0.88rem;
+      text-wrap: pretty;
+    }
+
+    .sim-tile, .art-card {
+      overflow-wrap: break-word;
+      min-width: 0;
     }
 
     /* 9 Art Modes */
@@ -650,7 +675,7 @@
 
   <main class="wrap">
     <section class="intro">
-      <h1>风风影影 · LanMediaBrowser</h1>
+      <h1>风风影影</h1>
       <p class="lead">
         局域网电脑原画视频与图片流式浏览器。Windows 单文件服务端配合 Android 客户端，同 Wi-Fi 自动发现连接，对源文件夹只读。
       </p>
@@ -658,11 +683,11 @@
       <div class="actions">
         <a class="btn btn-primary" href="https://github.com/Boccp/LanMediaBrowser/releases/latest/download/LanMediaServer.exe">
           <span>下载电脑端</span>
-          <span class="btn-meta">168 KB · .exe</span>
+          <span class="btn-meta">168 KB .exe</span>
         </a>
         <a class="btn btn-secondary" href="https://github.com/Boccp/LanMediaBrowser/releases/latest/download/LanMediaBrowser.apk">
           <span>下载安卓端</span>
-          <span class="btn-meta">2.56 MB · .apk</span>
+          <span class="btn-meta">2.56 MB .apk</span>
         </a>
         <a class="btn btn-secondary" href="ue-map.html">
           <span>查看交互地图</span>
@@ -804,39 +829,39 @@
       <div class="art-layout">
         <div class="style-grid" role="group" aria-label="外观风格预览">
           <button type="button" class="style-chip" data-style="obsidian" aria-pressed="true">
-            <span class="style-swatches"><i style="background:#06070a"></i><i style="background:#11151f"></i><i style="background:#ff3b5c"></i></span>
-            <span class="style-name">大黑 · 默认</span>
+            <span class="style-swatches"><i style="background:var(--sw-obsidian-a)"></i><i style="background:var(--sw-obsidian-b)"></i><i style="background:var(--sw-obsidian-c)"></i></span>
+            <span class="style-name">大黑（默认）</span>
           </button>
           <button type="button" class="style-chip" data-style="radiant" aria-pressed="false">
-            <span class="style-swatches"><i style="background:#f4f6fa"></i><i style="background:#ffffff"></i><i style="background:#e11d48"></i></span>
+            <span class="style-swatches"><i style="background:var(--sw-radiant-a)"></i><i style="background:var(--sw-radiant-b)"></i><i style="background:var(--sw-radiant-c)"></i></span>
             <span class="style-name">映白</span>
           </button>
           <button type="button" class="style-chip" data-style="socialist" aria-pressed="false">
-            <span class="style-swatches"><i style="background:#f3efea"></i><i style="background:#faf8f5"></i><i style="background:#b81d18"></i></span>
+            <span class="style-swatches"><i style="background:var(--sw-socialist-a)"></i><i style="background:var(--sw-socialist-b)"></i><i style="background:var(--sw-socialist-c)"></i></span>
             <span class="style-name">红方</span>
           </button>
           <button type="button" class="style-chip" data-style="swiss" aria-pressed="false">
-            <span class="style-swatches"><i style="background:#f0f0ec"></i><i style="background:#0d0d0d"></i><i style="background:#e62e25"></i></span>
+            <span class="style-swatches"><i style="background:var(--sw-swiss-a)"></i><i style="background:var(--sw-swiss-b)"></i><i style="background:var(--sw-swiss-c)"></i></span>
             <span class="style-name">Schweizerische</span>
           </button>
           <button type="button" class="style-chip" data-style="eyecare" aria-pressed="false">
-            <span class="style-swatches"><i style="background:#e5e2d5"></i><i style="background:#282d27"></i><i style="background:#3e6b50"></i></span>
+            <span class="style-swatches"><i style="background:var(--sw-eyecare-a)"></i><i style="background:var(--sw-eyecare-b)"></i><i style="background:var(--sw-eyecare-c)"></i></span>
             <span class="style-name">淡淡</span>
           </button>
           <button type="button" class="style-chip" data-style="hub" aria-pressed="false">
-            <span class="style-swatches"><i style="background:#000000"></i><i style="background:#1a1a1a"></i><i style="background:#ff9900"></i></span>
+            <span class="style-swatches"><i style="background:var(--sw-hub-a)"></i><i style="background:var(--sw-hub-b)"></i><i style="background:var(--sw-hub-c)"></i></span>
             <span class="style-name">POPN PUP</span>
           </button>
           <button type="button" class="style-chip" data-style="constructivism" aria-pressed="false">
-            <span class="style-swatches"><i style="background:#131210"></i><i style="background:#efe9dc"></i><i style="background:#d9251d"></i></span>
+            <span class="style-swatches"><i style="background:var(--sw-construct-a)"></i><i style="background:var(--sw-construct-b)"></i><i style="background:var(--sw-construct-c)"></i></span>
             <span class="style-name">黑方</span>
           </button>
           <button type="button" class="style-chip" data-style="ash" aria-pressed="false">
-            <span class="style-swatches"><i style="background:#1b1d20"></i><i style="background:#26292e"></i><i style="background:#8a99ad"></i></span>
+            <span class="style-swatches"><i style="background:var(--sw-ash-a)"></i><i style="background:var(--sw-ash-b)"></i><i style="background:var(--sw-ash-c)"></i></span>
             <span class="style-name">抑灰</span>
           </button>
           <button type="button" class="style-chip" data-style="reflection" aria-pressed="false">
-            <span class="style-swatches"><i style="background:#070a10"></i><i style="background:#111826"></i><i style="background:#67c6f5"></i></span>
+            <span class="style-swatches"><i style="background:var(--sw-reflect-a)"></i><i style="background:var(--sw-reflect-b)"></i><i style="background:var(--sw-reflect-c)"></i></span>
             <span class="style-name">反思</span>
           </button>
         </div>

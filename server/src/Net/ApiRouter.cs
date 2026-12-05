@@ -178,7 +178,7 @@ namespace LanMediaServer.Net
             resp["hostName"] = Environment.MachineName;
             resp["httpPort"] = _boundPort;
             resp["version"] = "1.0";
-            resp["versionCode"] = 220;
+            resp["versionCode"] = 230;
             resp["apkBytes"] = apkBytes;
             resp["ffmpegReady"] = !string.IsNullOrEmpty(AppConfig.ResolveFfmpegPath());
             resp["hasApk"] = apkBytes > 0;
