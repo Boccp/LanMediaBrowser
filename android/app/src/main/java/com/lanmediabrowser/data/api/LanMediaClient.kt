@@ -1,9 +1,11 @@
 package com.lanmediabrowser.data.api
 
 import android.net.Uri
+import com.lanmediabrowser.data.model.AiSubtitleJobStatus
 import com.lanmediabrowser.data.model.DirectoryListing
 import com.lanmediabrowser.data.model.DriveItem
 import com.lanmediabrowser.data.model.FolderItem
+import com.lanmediabrowser.data.model.FolderPrecacheSummary
 import com.lanmediabrowser.data.model.HistoryFolderEntry
 import com.lanmediabrowser.data.model.HistoryMediaEntry
 import com.lanmediabrowser.data.model.MediaItem
@@ -310,6 +312,105 @@ class LanMediaClient {
         }.getOrNull()
     }
 
+    suspend fun getAiSubtitleStatus(ep: ServerEndpoint, mediaId: String): AiSubtitleJobStatus? = withContext(Dispatchers.IO) {
+        runCatching {
+            val obj = getJson("${ep.baseUrl}/api/ai-subtitle/status?id=${Uri.encode(mediaId)}")
+            parseAiSubtitleStatus(obj)
+        }.getOrNull()
+    }
+
+    suspend fun requestAiSubtitle(
+        ep: ServerEndpoint,
+        mediaId: String,
+        focusMs: Long,
+        priority: String = "on_demand",
+        force: Boolean = false
+    ): AiSubtitleJobStatus? = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = JSONObject()
+                .put("id", mediaId)
+                .put("focusMs", focusMs.coerceAtLeast(0L))
+                .put("priority", priority)
+                .put("force", force)
+            val obj = postJson("${ep.baseUrl}/api/ai-subtitle/request", payload)
+            parseAiSubtitleStatus(obj)
+        }.getOrNull()
+    }
+
+    suspend fun updateAiSubtitleFocus(ep: ServerEndpoint, mediaId: String, focusMs: Long): AiSubtitleJobStatus? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val payload = JSONObject()
+                    .put("id", mediaId)
+                    .put("focusMs", focusMs.coerceAtLeast(0L))
+                val obj = postJson("${ep.baseUrl}/api/ai-subtitle/focus", payload)
+                parseAiSubtitleStatus(obj)
+            }.getOrNull()
+        }
+
+    suspend fun fetchAiSubtitleSrtText(ep: ServerEndpoint, mediaId: String, modeCode: String, rev: Int = 0): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val url = "${ep.baseUrl}/api/ai-subtitle/srt?id=${Uri.encode(mediaId)}&mode=${Uri.encode(modeCode)}&rev=$rev"
+                val req = Request.Builder().url(url).get().build()
+                NetworkClients.sharedHttpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) null else resp.body?.string()
+                }
+            }.getOrNull()
+        }
+
+    suspend fun precacheFolderSubtitles(ep: ServerEndpoint, folderPath: String): FolderPrecacheSummary? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val payload = JSONObject().put("action", "start").put("path", folderPath)
+                val obj = postJson("${ep.baseUrl}/api/ai-subtitle/precache-folder", payload)
+                parsePrecacheSummary(obj)
+            }.getOrNull()
+        }
+
+    suspend fun getSubtitleQueueHealth(ep: ServerEndpoint): FolderPrecacheSummary? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val payload = JSONObject().put("action", "status")
+                val obj = postJson("${ep.baseUrl}/api/ai-subtitle/precache-folder", payload)
+                parsePrecacheSummary(obj)
+            }.getOrNull()
+        }
+
+    suspend fun cancelFolderPrecache(ep: ServerEndpoint): Boolean =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val payload = JSONObject().put("action", "cancel")
+                postJson("${ep.baseUrl}/api/ai-subtitle/precache-folder", payload)
+                true
+            }.getOrDefault(false)
+        }
+
+    private fun parseAiSubtitleStatus(obj: JSONObject): AiSubtitleJobStatus = AiSubtitleJobStatus(
+        engineInstalled = obj.optBoolean("engineInstalled", false),
+        state = obj.optString("state", "idle"),
+        complete = obj.optBoolean("complete", false),
+        hasSrtNow = obj.optBoolean("hasSrtNow", false),
+        rev = obj.optInt("rev", 0),
+        progress = obj.optDouble("progress", 0.0).toFloat().coerceIn(0f, 1f),
+        completedWindows = obj.optInt("completedWindows", 0),
+        totalWindows = obj.optInt("totalWindows", 0),
+        cueCount = obj.optInt("cueCount", 0),
+        lang = obj.optString("lang", ""),
+        batchPending = obj.optInt("batchPending", 0),
+        batchCompleted = obj.optInt("batchCompleted", 0)
+    )
+
+    private fun parsePrecacheSummary(obj: JSONObject): FolderPrecacheSummary = FolderPrecacheSummary(
+        engineInstalled = obj.optBoolean("engineInstalled", false),
+        gpuLoaded = obj.optBoolean("gpuLoaded", false),
+        totalVideos = obj.optInt("totalVideos", 0),
+        alreadyCached = obj.optInt("alreadyCached", 0),
+        newlyQueued = obj.optInt("newlyQueued", 0),
+        batchPending = obj.optInt("batchPending", 0),
+        batchCompleted = obj.optInt("batchCompleted", 0)
+    )
+
     suspend fun syncWatchProgress(
         ep: ServerEndpoint,
         mediaId: String,
@@ -475,6 +576,7 @@ class LanMediaClient {
                     durationMs = m.optLong("durationMs", 0L),
                     pinyin = m.optString("pinyin", ""),
                     subtitles = subs,
+                    aiSubCached = m.optBoolean("aiSubCached", false),
                     watch = watchObj?.let { parseWatchProgress(it) }
                 )
             )

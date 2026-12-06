@@ -38,7 +38,15 @@ namespace LanMediaServer.Core
 
         public static string ThumbsDir { get { return Path.Combine(BaseDataDir, "thumbs"); } }
         public static string SpritesDir { get { return Path.Combine(BaseDataDir, "sprites"); } }
+        public static string SubtitlesDir { get { return Path.Combine(BaseDataDir, "subtitles"); } }
         public static string LogsDir { get { return Path.Combine(BaseDataDir, "logs"); } }
+        public static string VideoCaptionerRootDir
+        {
+            get
+            {
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LanMediaBrowser", "videocaptioner");
+            }
+        }
         public static string ConfigFile { get { return Path.Combine(BaseDataDir, "server_config.json"); } }
         public static string QuickPathsFile { get { return Path.Combine(BaseDataDir, "quick_paths.json"); } }
         public static string WatchLedgerFile { get { return Path.Combine(BaseDataDir, "watch_ledger.json"); } }
@@ -67,6 +75,7 @@ namespace LanMediaServer.Core
             Directory.CreateDirectory(BaseDataDir);
             Directory.CreateDirectory(ThumbsDir);
             Directory.CreateDirectory(SpritesDir);
+            Directory.CreateDirectory(SubtitlesDir);
             Directory.CreateDirectory(LogsDir);
         }
 

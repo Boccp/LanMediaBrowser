@@ -61,6 +61,7 @@ data class MediaItem(
     val durationMs: Long,
     val pinyin: String = "",
     val subtitles: List<SubtitleTrackRef> = emptyList(),
+    val aiSubCached: Boolean = false,
     val watch: WatchProgress? = null
 ) {
     val isVideo: Boolean get() = kind == "video"
@@ -193,6 +194,40 @@ enum class PlaybackEndMode(val label: String) {
     AUTO_NEXT("自动连播")
 }
 
+enum class AiSubtitleMode(val code: String, val label: String) {
+    ZH_ONLY("zh", "汉化中文"),
+    BILINGUAL("bi", "双语对照"),
+    ORIGINAL("orig", "原文字幕"),
+    OFF("off", "关闭")
+}
+
+@Immutable
+data class AiSubtitleJobStatus(
+    val engineInstalled: Boolean = false,
+    val state: String = "idle", // idle | queued | running | ready | error
+    val complete: Boolean = false,
+    val hasSrtNow: Boolean = false,
+    val rev: Int = 0,
+    val progress: Float = 0f,
+    val completedWindows: Int = 0,
+    val totalWindows: Int = 0,
+    val cueCount: Int = 0,
+    val lang: String = "",
+    val batchPending: Int = 0,
+    val batchCompleted: Int = 0
+)
+
+@Immutable
+data class FolderPrecacheSummary(
+    val engineInstalled: Boolean = false,
+    val gpuLoaded: Boolean = false,
+    val totalVideos: Int = 0,
+    val alreadyCached: Int = 0,
+    val newlyQueued: Int = 0,
+    val batchPending: Int = 0,
+    val batchCompleted: Int = 0
+)
+
 enum class SortField(val label: String) {
     NAME_NATURAL("文件名"),
     MTIME("修改时间"),
@@ -264,5 +299,7 @@ data class LongTermBrowserSettings(
     val sortAscending: Boolean = true,
     val longPressSpeedBoost: Float = 2.0f,
     val previewAudioMuted: Boolean = true,
-    val playbackEndMode: PlaybackEndMode = PlaybackEndMode.PAUSE_AT_END
+    val playbackEndMode: PlaybackEndMode = PlaybackEndMode.PAUSE_AT_END,
+    val aiSubtitleMode: AiSubtitleMode = AiSubtitleMode.ZH_ONLY,
+    val autoAiSubtitleOnDemand: Boolean = true
 )

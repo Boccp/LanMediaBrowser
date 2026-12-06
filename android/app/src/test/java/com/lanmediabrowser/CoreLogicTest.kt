@@ -17,6 +17,7 @@ import com.lanmediabrowser.ui.components.MinimalColorBlockSpec
 import com.lanmediabrowser.ui.screens.PlayerTimeAndSeekMath
 import com.lanmediabrowser.ui.theme.artThemeFor
 import com.lanmediabrowser.util.FuzzyMatcher
+import com.lanmediabrowser.util.SrtCueParser
 import com.lanmediabrowser.util.WatchIntervalTracker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -239,5 +240,41 @@ class CoreLogicTest {
         assertEquals(-90f, PlayerTimeAndSeekMath.snapRotationDegrees(271.5f), 0.001f)
         assertEquals(180f, PlayerTimeAndSeekMath.snapRotationDegrees(-178.0f), 0.001f)
         assertEquals(33f, PlayerTimeAndSeekMath.snapRotationDegrees(33f), 0.001f)
+    }
+
+    @Test
+    fun testV250SrtCueBinarySearchAndEventDrivenSleepScheduler() {
+        val sample = """
+            1
+            00:00:01,200 --> 00:00:03,400
+            <i>第一行中文字幕</i>
+            First line original
+
+            2
+            00:00:12,000 --> 00:00:14,500
+            {\an8}第二段跨静音区间字幕
+        """.trimIndent()
+
+        val cues = SrtCueParser.parseSrt(sample)
+        assertEquals(2, cues.size)
+        assertEquals(1200L, cues[0].startMs)
+        assertEquals(3400L, cues[0].endMs)
+        assertEquals("第一行中文字幕\nFirst line original", cues[0].text)
+        assertEquals("第二段跨静音区间字幕", cues[1].text)
+
+        // Binary search accuracy
+        assertEquals(null, SrtCueParser.findActiveCueText(cues, 500L))
+        assertEquals("第一行中文字幕\nFirst line original", SrtCueParser.findActiveCueText(cues, 2000L))
+        assertEquals(null, SrtCueParser.findActiveCueText(cues, 6000L))
+        assertEquals("第二段跨静音区间字幕", SrtCueParser.findActiveCueText(cues, 13_000L))
+
+        // Event-driven power-saving scheduler sleeps long (950ms) during 8.6s silent gap, and wakes tightly near cue start!
+        val (gapTxt, longSleepMs) = SrtCueParser.findCueAndNextDelayMs(cues, positionMs = 4_000L, playbackSpeed = 1f)
+        assertEquals(null, gapTxt)
+        assertEquals(950L, longSleepMs)
+
+        val (nearTxt, tightSleepMs) = SrtCueParser.findCueAndNextDelayMs(cues, positionMs = 11_880L, playbackSpeed = 1f)
+        assertEquals(null, nearTxt)
+        assertEquals(120L, tightSleepMs)
     }
 }

@@ -93,6 +93,7 @@ namespace LanMediaServer
                 }
 
                 ThumbPrewarmer.Stop();
+                SubtitleEngineService.Shutdown();
                 WatchLedger.FlushIfDirty();
                 MediaProbe.FlushCache();
                 Log.Shutdown();

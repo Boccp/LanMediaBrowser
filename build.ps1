@@ -12,6 +12,12 @@ $outDir     = Join-Path $rootDir 'out'
 $androidDir = Join-Path $rootDir 'android'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
+$vcDaemonSrc = Join-Path $rootDir 'tools\vc_daemon.py'
+$vcTargetDir = Join-Path $env:LOCALAPPDATA 'LanMediaBrowser\videocaptioner'
+if ((Test-Path $vcDaemonSrc) -and (Test-Path $vcTargetDir)) {
+    Copy-Item -Force -Path $vcDaemonSrc -Destination (Join-Path $vcTargetDir 'vc_daemon.py')
+}
+
 $wasServerRunning = $false
 $runningProcs = Get-Process -Name 'LanMediaServer' -ErrorAction SilentlyContinue
 if ($runningProcs -and -not $AndroidOnly) {

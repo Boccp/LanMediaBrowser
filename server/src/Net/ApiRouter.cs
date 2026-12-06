@@ -98,6 +98,31 @@ namespace LanMediaServer.Net
                 HandleSubtitle(ctx);
                 return;
             }
+            if (p == "/api/ai-subtitle/status")
+            {
+                HandleAiSubtitleStatus(ctx);
+                return;
+            }
+            if (p == "/api/ai-subtitle/srt")
+            {
+                HandleAiSubtitleSrt(ctx);
+                return;
+            }
+            if (p == "/api/ai-subtitle/request" && ctx.Method == "POST")
+            {
+                HandleAiSubtitleRequest(ctx);
+                return;
+            }
+            if (p == "/api/ai-subtitle/focus" && ctx.Method == "POST")
+            {
+                HandleAiSubtitleFocus(ctx);
+                return;
+            }
+            if (p == "/api/ai-subtitle/precache-folder" && ctx.Method == "POST")
+            {
+                HandleAiSubtitlePrecacheFolder(ctx);
+                return;
+            }
             if (p == "/api/history")
             {
                 if (ctx.Method == "POST") HandleHistoryMutate(ctx);
@@ -178,9 +203,10 @@ namespace LanMediaServer.Net
             resp["hostName"] = Environment.MachineName;
             resp["httpPort"] = _boundPort;
             resp["version"] = "1.0";
-            resp["versionCode"] = 240;
+            resp["versionCode"] = 250;
             resp["apkBytes"] = apkBytes;
             resp["ffmpegReady"] = !string.IsNullOrEmpty(AppConfig.ResolveFfmpegPath());
+            resp["aiSubtitleReady"] = SubtitleEngineService.IsEngineInstalled;
             resp["hasApk"] = apkBytes > 0;
             resp["quickPathCount"] = PathRegistry.GetAll().Count;
             resp["cachedThumbCount"] = ThumbnailService.CachedDiskCount;
@@ -643,13 +669,31 @@ namespace LanMediaServer.Net
             item["durationMs"] = meta != null ? meta.d : 0L;
             item["pinyin"] = FuzzySearchEngine.GetPinyinInitials(fi.Name);
 
-            if (isVideo && subsByBase != null)
+            if (isVideo)
             {
-                string stem = Path.GetFileNameWithoutExtension(fi.Name);
-                List<string> subs;
-                if (subsByBase.TryGetValue(stem, out subs))
+                List<string> mergedSubs = null;
+                if (subsByBase != null)
                 {
-                    item["subtitles"] = subs;
+                    string stem = Path.GetFileNameWithoutExtension(fi.Name);
+                    List<string> subs;
+                    if (subsByBase.TryGetValue(stem, out subs))
+                    {
+                        mergedSubs = new List<string>(subs);
+                    }
+                }
+                string aiKey;
+                bool aiDone = SubtitleEngineService.IsCompleteOnDisk(fi, out aiKey);
+                item["aiSubCached"] = aiDone;
+                if (aiDone)
+                {
+                    if (mergedSubs == null) mergedSubs = new List<string>();
+                    mergedSubs.Add("vcsrt:zh:" + id + "|AI 汉化字幕");
+                    mergedSubs.Add("vcsrt:bi:" + id + "|AI 双语字幕");
+                    mergedSubs.Add("vcsrt:orig:" + id + "|AI 原文字幕");
+                }
+                if (mergedSubs != null && mergedSubs.Count > 0)
+                {
+                    item["subtitles"] = mergedSubs;
                 }
             }
 
@@ -781,6 +825,30 @@ namespace LanMediaServer.Net
         private static void HandleSubtitle(HttpRequestContext ctx)
         {
             string id = GetQueryParam(ctx, "id", "");
+            if (id.StartsWith("vcsrt:", StringComparison.Ordinal))
+            {
+                string[] parts = id.Split(new char[] { ':' }, 3);
+                if (parts.Length == 3)
+                {
+                    string mode = parts[1];
+                    string mediaPath = PathRegistry.DecodeMediaId(parts[2]);
+                    if (!string.IsNullOrEmpty(mediaPath) && PathRegistry.IsPathAllowed(mediaPath) && File.Exists(mediaPath))
+                    {
+                        string subKey = SubtitleEngineService.ComputeSubKey(new FileInfo(mediaPath));
+                        string srtFile = SubtitleEngineService.GetSrtFilePath(subKey, mode);
+                        if (File.Exists(srtFile))
+                        {
+                            byte[] srtBytes = File.ReadAllBytes(srtFile);
+                            HttpServer.WriteBytesResponse(ctx, 200, "application/x-subrip; charset=utf-8", srtBytes,
+                                "Cache-Control: no-store\r\n");
+                            return;
+                        }
+                    }
+                }
+                HttpServer.WriteJsonResponse(ctx, 404, "{\"ok\":false}");
+                return;
+            }
+
             string fullPath = PathRegistry.DecodeMediaId(id);
             if (string.IsNullOrEmpty(fullPath) || !PathRegistry.IsPathAllowed(fullPath) || !File.Exists(fullPath))
             {
@@ -792,6 +860,137 @@ namespace LanMediaServer.Net
             string utf8Text = DecodeSubtitleSmart(raw);
             string ext = Path.GetExtension(fullPath);
             HttpServer.WriteBytesResponse(ctx, 200, RangeStreamer.GuessMimeType(ext), Encoding.UTF8.GetBytes(utf8Text));
+        }
+
+        private static void HandleAiSubtitleStatus(HttpRequestContext ctx)
+        {
+            string id = GetQueryParam(ctx, "id", "");
+            if (string.IsNullOrEmpty(id))
+            {
+                WriteJsonObj(ctx, 200, SubtitleEngineService.GetQueueHealth());
+                return;
+            }
+            string fullPath = PathRegistry.DecodeMediaId(id);
+            if (string.IsNullOrEmpty(fullPath) || !PathRegistry.IsPathAllowed(fullPath) || !File.Exists(fullPath))
+            {
+                HttpServer.WriteJsonResponse(ctx, 404, "{\"ok\":false}");
+                return;
+            }
+            WriteJsonObj(ctx, 200, SubtitleEngineService.GetVideoStatus(new FileInfo(fullPath)));
+        }
+
+        private static void HandleAiSubtitleSrt(HttpRequestContext ctx)
+        {
+            string id = GetQueryParam(ctx, "id", "");
+            string mode = GetQueryParam(ctx, "mode", "zh");
+            string fullPath = PathRegistry.DecodeMediaId(id);
+            if (string.IsNullOrEmpty(fullPath) || !PathRegistry.IsPathAllowed(fullPath) || !File.Exists(fullPath))
+            {
+                HttpServer.WriteJsonResponse(ctx, 404, "{\"ok\":false}");
+                return;
+            }
+            string subKey = SubtitleEngineService.ComputeSubKey(new FileInfo(fullPath));
+            string srtFile = SubtitleEngineService.GetSrtFilePath(subKey, mode);
+            if (!File.Exists(srtFile))
+            {
+                HttpServer.WriteJsonResponse(ctx, 404, "{\"ok\":false}");
+                return;
+            }
+            byte[] bytes = File.ReadAllBytes(srtFile);
+            HttpServer.WriteBytesResponse(ctx, 200, "text/plain; charset=utf-8", bytes, "Cache-Control: no-store\r\n");
+        }
+
+        private static void HandleAiSubtitleRequest(HttpRequestContext ctx)
+        {
+            Dictionary<string, object> body = ParseJsonBody(ctx);
+            string id = GetDictString(body, "id", "");
+            string priority = GetDictString(body, "priority", "on_demand");
+            long focusMs = GetDictLong(body, "focusMs", 0L);
+            bool force = GetDictBool(body, "force", false);
+
+            string fullPath = PathRegistry.DecodeMediaId(id);
+            if (string.IsNullOrEmpty(fullPath) || !PathRegistry.IsPathAllowed(fullPath) || !File.Exists(fullPath))
+            {
+                HttpServer.WriteJsonResponse(ctx, 404, "{\"ok\":false,\"error\":\"视频路径无效\"}");
+                return;
+            }
+
+            FileInfo fi = new FileInfo(fullPath);
+            MediaMeta meta = MediaProbe.GetOrProbeFast(fi, true);
+            long durMs = meta != null ? meta.d : 0L;
+            Dictionary<string, object> res = SubtitleEngineService.SubmitVideoJob(fi, durMs, focusMs, priority, force);
+            WriteJsonObj(ctx, 200, res);
+        }
+
+        private static void HandleAiSubtitleFocus(HttpRequestContext ctx)
+        {
+            Dictionary<string, object> body = ParseJsonBody(ctx);
+            string id = GetDictString(body, "id", "");
+            long focusMs = GetDictLong(body, "focusMs", 0L);
+            string fullPath = PathRegistry.DecodeMediaId(id);
+            if (string.IsNullOrEmpty(fullPath) || !PathRegistry.IsPathAllowed(fullPath) || !File.Exists(fullPath))
+            {
+                HttpServer.WriteJsonResponse(ctx, 404, "{\"ok\":false}");
+                return;
+            }
+            WriteJsonObj(ctx, 200, SubtitleEngineService.UpdateFocus(new FileInfo(fullPath), focusMs));
+        }
+
+        private static void HandleAiSubtitlePrecacheFolder(HttpRequestContext ctx)
+        {
+            Dictionary<string, object> body = ParseJsonBody(ctx);
+            string action = GetDictString(body, "action", "start");
+            if (action == "cancel")
+            {
+                WriteJsonObj(ctx, 200, SubtitleEngineService.CancelBatchQueue());
+                return;
+            }
+            if (action == "status")
+            {
+                WriteJsonObj(ctx, 200, SubtitleEngineService.GetQueueHealth());
+                return;
+            }
+
+            string rawPath = GetDictString(body, "path", "");
+            string norm = PathRegistry.NormalizePath(rawPath);
+            if (string.IsNullOrEmpty(norm) || !PathRegistry.IsPathAllowed(norm) || !Directory.Exists(norm))
+            {
+                HttpServer.WriteJsonResponse(ctx, 404, "{\"ok\":false,\"error\":\"目录无效或不可访问\"}");
+                return;
+            }
+
+            DirectoryInfo di = new DirectoryInfo(norm);
+            FileInfo[] files = di.GetFiles();
+            List<FileInfo> videos = new List<FileInfo>();
+            for (int i = 0; i < files.Length; i++)
+            {
+                if ((files[i].Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
+                if (PathRegistry.IsVideoExt(files[i].Extension)) videos.Add(files[i]);
+            }
+            videos.Sort(delegate(FileInfo a, FileInfo b) { return NaturalSort.Compare(a.Name, b.Name); });
+
+            int alreadyCached = 0;
+            int newlyQueued = 0;
+            for (int i = 0; i < videos.Count; i++)
+            {
+                string sk;
+                if (SubtitleEngineService.IsCompleteOnDisk(videos[i], out sk))
+                {
+                    alreadyCached++;
+                    continue;
+                }
+                MediaMeta meta = MediaProbe.GetOrProbeFast(videos[i], true);
+                long durMs = meta != null ? meta.d : 0L;
+                SubtitleEngineService.SubmitVideoJob(videos[i], durMs, 0L, "batch", false);
+                newlyQueued++;
+            }
+
+            Dictionary<string, object> health = SubtitleEngineService.GetQueueHealth();
+            health["ok"] = true;
+            health["totalVideos"] = videos.Count;
+            health["alreadyCached"] = alreadyCached;
+            health["newlyQueued"] = newlyQueued;
+            WriteJsonObj(ctx, 200, health);
         }
 
         private static string DecodeSubtitleSmart(byte[] raw)

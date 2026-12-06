@@ -30,6 +30,7 @@ import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +75,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -89,6 +91,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -117,6 +120,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -145,6 +149,9 @@ import coil.compose.AsyncImage
 import com.lanmediabrowser.R
 import com.lanmediabrowser.data.api.NetworkClients
 import com.lanmediabrowser.data.api.ViewportBandwidthScheduler
+import com.lanmediabrowser.data.model.AiSubtitleJobStatus
+import com.lanmediabrowser.data.model.AiSubtitleMode
+import com.lanmediabrowser.data.model.FolderPrecacheSummary
 import com.lanmediabrowser.data.model.MediaItem
 import com.lanmediabrowser.data.model.PlaybackEndMode
 import com.lanmediabrowser.data.model.SpriteSheetInfo
@@ -168,10 +175,13 @@ import com.lanmediabrowser.ui.theme.TextMuted
 import com.lanmediabrowser.ui.theme.TextPrimary
 import com.lanmediabrowser.ui.theme.TextSecondary
 import com.lanmediabrowser.ui.theme.WatchRuby
+import com.lanmediabrowser.util.SrtCueParser
+import com.lanmediabrowser.util.SubtitleCue
 import com.lanmediabrowser.util.WatchIntervalTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
@@ -251,6 +261,7 @@ fun VideoPlayerScreen(
     val hostView = LocalView.current
     val activity = context as? Activity
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val endpoint by vm.endpoint.collectAsState()
     val settings by vm.settings.collectAsState()
     val ep = endpoint ?: return
@@ -305,6 +316,17 @@ fun VideoPlayerScreen(
     var showPlaybackModeMenu by remember { mutableStateOf(false) }
     var quickContextExpanded by remember { mutableStateOf(false) }
     var currentTracks by remember { mutableStateOf(Tracks.EMPTY) }
+
+    val nativeExternalSubs = remember(currentMedia.subtitles) {
+        currentMedia.subtitles.filterNot { it.id.startsWith("vcsrt:") }
+    }
+    var aiSubStatus by remember(currentMedia.id) { mutableStateOf<AiSubtitleJobStatus?>(null) }
+    var aiSubLoadedRev by remember(currentMedia.id) { mutableIntStateOf(-1) }
+    var aiSubLoadedMode by remember(currentMedia.id) { mutableStateOf("") }
+    var aiSubCues by remember(currentMedia.id) { mutableStateOf<List<SubtitleCue>>(emptyList()) }
+    var liveAiCueText by remember(currentMedia.id) { mutableStateOf<String?>(null) }
+    var manualAiSubRequested by remember(currentMedia.id) { mutableStateOf(false) }
+    var folderPrecacheSummary by remember { mutableStateOf<FolderPrecacheSummary?>(null) }
 
     var stageSize by remember { mutableStateOf(IntSize(1080, 1920)) }
     val isPortrait = stageSize.height > stageSize.width
@@ -368,7 +390,6 @@ fun VideoPlayerScreen(
 
     DisposableEffect(activity) {
         val window = activity?.window
-        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val insetsController = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
         insetsController?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         insetsController?.hide(WindowInsetsCompat.Type.systemBars())
@@ -382,6 +403,17 @@ fun VideoPlayerScreen(
                 window.attributes = lp
             }
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    // Power-saving wake lock: keep OLED screen awake ONLY while actively playing or scrubbing;
+    // release when paused (e.g. frozen on last frame) so unattended phone can sleep normally!
+    LaunchedEffect(activity, isPlaying, isScrubbing) {
+        val window = activity?.window ?: return@LaunchedEffect
+        if (isPlaying || isScrubbing) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
@@ -451,7 +483,7 @@ fun VideoPlayerScreen(
         }
         preparedMediaKey = sig
 
-        val subs = currentMedia.subtitles.map { s ->
+        val subs = nativeExternalSubs.map { s ->
             val mime = when {
                 s.name.endsWith(".ass", true) || s.name.endsWith(".ssa", true) -> MimeTypes.TEXT_SSA
                 s.name.endsWith(".vtt", true) -> MimeTypes.TEXT_VTT
@@ -475,6 +507,98 @@ fun VideoPlayerScreen(
         exoPlayer.setMediaItem(exoItem, safeStart)
         exoPlayer.playWhenReady = true
         exoPlayer.prepare()
+    }
+
+    val shouldRunAiSub = settings.aiSubtitleMode != AiSubtitleMode.OFF &&
+        (manualAiSubRequested || currentMedia.aiSubCached || (settings.autoAiSubtitleOnDemand && nativeExternalSubs.isEmpty()))
+
+    fun notifyAiSubtitleFocusIfRunning(targetMs: Long) {
+        val st = aiSubStatus
+        if (st != null && !st.complete && (st.state == "running" || st.state == "queued")) {
+            scope.launch {
+                vm.api.updateAiSubtitleFocus(ep, currentMedia.id, targetMs)?.let { aiSubStatus = it }
+            }
+        }
+    }
+
+    LaunchedEffect(currentMedia.id, ep.baseUrl, shouldRunAiSub, settings.aiSubtitleMode, manualAiSubRequested) {
+        if (!shouldRunAiSub) {
+            liveAiCueText = null
+            aiSubStatus = vm.api.getAiSubtitleStatus(ep, currentMedia.id)
+            return@LaunchedEffect
+        }
+
+        val modeCode = settings.aiSubtitleMode.code
+        var st = vm.api.getAiSubtitleStatus(ep, currentMedia.id)
+        if (st != null) aiSubStatus = st
+
+        suspend fun syncSrtIfUpdated(status: AiSubtitleJobStatus) {
+            if (status.hasSrtNow && (status.rev != aiSubLoadedRev || modeCode != aiSubLoadedMode)) {
+                val rawSrt = vm.api.fetchAiSubtitleSrtText(ep, currentMedia.id, modeCode, status.rev)
+                if (rawSrt != null) {
+                    val parsed = withContext(Dispatchers.Default) { SrtCueParser.parseSrt(rawSrt) }
+                    aiSubCues = parsed
+                    aiSubLoadedRev = status.rev
+                    aiSubLoadedMode = modeCode
+                }
+            }
+        }
+
+        if (st != null) {
+            syncSrtIfUpdated(st)
+            if (st.complete) return@LaunchedEffect
+        }
+
+        if (st == null || (!st.complete && st.state != "running" && st.state != "queued" && st.engineInstalled)) {
+            val initFocus = (exoPlayer.currentPosition.takeIf { it > 0L }
+                ?: (vm.prefs.getLocalWatch(currentMedia.id) ?: currentMedia.watch)?.lastPosMs
+                ?: 0L).coerceAtLeast(0L)
+            st = vm.api.requestAiSubtitle(ep, currentMedia.id, focusMs = initFocus, priority = "on_demand")
+            if (st != null) {
+                aiSubStatus = st
+                syncSrtIfUpdated(st)
+            }
+        }
+
+        while (isActive) {
+            // Adaptive radio power saving: 950ms before first subtitle arrives, 2800ms once streaming cues
+            val pollIntervalMs = if (aiSubStatus?.hasSrtNow == true) 2800L else 950L
+            delay(pollIntervalMs)
+            val polled = vm.api.getAiSubtitleStatus(ep, currentMedia.id) ?: continue
+            aiSubStatus = polled
+            syncSrtIfUpdated(polled)
+            if (polled.complete || polled.state == "error" || !polled.engineInstalled) {
+                break
+            }
+        }
+    }
+
+    // Event-driven subtitle scheduler: 0Hz wakeups when paused; exact cue-boundary sleep when playing!
+    LaunchedEffect(exoPlayer, aiSubCues, settings.aiSubtitleMode, isPlaying, isScrubbing, normalSpeed, isLongPressBoosting) {
+        if (settings.aiSubtitleMode == AiSubtitleMode.OFF || aiSubCues.isEmpty()) {
+            liveAiCueText = null
+            return@LaunchedEffect
+        }
+        if (isScrubbing) {
+            while (isActive && isScrubbing) {
+                liveAiCueText = SrtCueParser.findActiveCueText(aiSubCues, scrubTargetMs)
+                delay(55L)
+            }
+            return@LaunchedEffect
+        }
+        if (!isPlaying) {
+            liveAiCueText = SrtCueParser.findActiveCueText(aiSubCues, exoPlayer.currentPosition.coerceAtLeast(0L))
+            return@LaunchedEffect
+        }
+        val activeSpeed = if (isLongPressBoosting) settings.longPressSpeedBoost else normalSpeed
+        while (isActive && isPlaying) {
+            val curPos = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val (cueTxt, sleepMs) = SrtCueParser.findCueAndNextDelayMs(aiSubCues, curPos, activeSpeed)
+            if (liveAiCueText != cueTxt) {
+                liveAiCueText = cueTxt
+            }
+            delay(sleepMs)
+        }
     }
 
     fun togglePlayOrReplay() {
@@ -571,22 +695,39 @@ fun VideoPlayerScreen(
         }
     }
 
-    LaunchedEffect(exoPlayer, currentMedia.id) {
-        var syncCounter = 0
-        var watchSampleTick = 0
-        while (isActive) {
+    // Power-optimized playback tracker:
+    // - 0Hz when paused (suspends completely!)
+    // - Zero Compose state writes when HUD controls are hidden so Samsung LTPO OLED stays in native video cadence!
+    val hudVisibleForTime = showControls && !uiLocked
+    val hasAbLoop = pointAMs != null && pointBMs != null
+    LaunchedEffect(exoPlayer, currentMedia.id, isPlaying, hudVisibleForTime, hasAbLoop) {
+        if (hudVisibleForTime && !isScrubbing) {
+            val initPos = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val initDur = exoPlayer.duration
+            if (initDur > 0 && initDur != C.TIME_UNSET) durationMs = initDur
+            positionMs = if (exoPlayer.playbackState == Player.STATE_ENDED && initDur > 0L) initDur else initPos
+            bufferedMs = exoPlayer.bufferedPosition.coerceAtLeast(0L)
+            liveWatchedIntervals = watchTrackerRef.snapshot().intervals
+        }
+        if (!isPlaying) return@LaunchedEffect
+
+        var syncElapsedMs = 0L
+        var sampleAccumMs = 0L
+        while (isActive && isPlaying) {
             val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
             val dur = exoPlayer.duration
-            if (dur > 0 && dur != C.TIME_UNSET) {
+            if (dur > 0 && dur != C.TIME_UNSET && durationMs != dur) {
                 durationMs = dur
                 watchTrackerRef.updateDuration(dur)
             }
-            exoPlayer.videoFormat?.frameRate?.takeIf { it > 1f && it <= 240f }?.let { videoFps = it }
-
-            if (!isScrubbing) {
-                positionMs = if (exoPlayer.playbackState == Player.STATE_ENDED && dur > 0L) dur else pos
+            exoPlayer.videoFormat?.frameRate?.takeIf { it > 1f && it <= 240f }?.let {
+                if (abs(videoFps - it) > 0.05f) videoFps = it
             }
-            bufferedMs = exoPlayer.bufferedPosition.coerceAtLeast(0L)
+
+            if (hudVisibleForTime && !isScrubbing) {
+                positionMs = pos
+                bufferedMs = exoPlayer.bufferedPosition.coerceAtLeast(0L)
+            }
 
             val a = pointAMs
             val b = pointBMs
@@ -595,26 +736,34 @@ fun VideoPlayerScreen(
                 watchTrackerRef.onDiscontinuityOrSeek(a)
             }
 
-            watchSampleTick++
-            if (exoPlayer.isPlaying && watchSampleTick >= 2) {
-                watchSampleTick = 0
+            val stepMs = when {
+                hasAbLoop -> 150L
+                hudVisibleForTime -> 200L
+                else -> 1000L
+            }
+            sampleAccumMs += stepMs
+            if (sampleAccumMs >= 500L) {
+                sampleAccumMs = 0L
                 val activeSpeed = if (isLongPressBoosting) settings.longPressSpeedBoost else normalSpeed
                 watchTrackerRef.onPlaybackSample(pos, activeSpeed)
-                val snap = watchTrackerRef.snapshot()
-                liveWatchedIntervals = snap.intervals
-                syncCounter++
-                if (syncCounter >= 16) {
-                    syncCounter = 0
-                    vm.applyWatchProgressUpdate(currentMedia, folderPath, watchTrackerRef.durationMs, snap, refreshHistoryNow = false)
+                if (hudVisibleForTime) {
+                    liveWatchedIntervals = watchTrackerRef.snapshot().intervals
                 }
             }
-            delay(125L)
+            syncElapsedMs += stepMs
+            if (syncElapsedMs >= 10_000L) {
+                syncElapsedMs = 0L
+                vm.applyWatchProgressUpdate(currentMedia, folderPath, watchTrackerRef.durationMs, watchTrackerRef.snapshot(), refreshHistoryNow = false)
+            }
+            delay(stepMs)
         }
     }
 
-    LaunchedEffect(currentMedia.id, ep.baseUrl) {
+    // Lazy sprite sheet fetch: only request/decode 100-frame timeline sprites when user actually scrubs!
+    LaunchedEffect(currentMedia.id, ep.baseUrl, isScrubbing) {
+        if (!isScrubbing || spriteBitmap != null) return@LaunchedEffect
         var attempts = 0
-        while (isActive && attempts < 5 && spriteBitmap == null) {
+        while (isActive && attempts < 4 && spriteBitmap == null) {
             val meta = vm.api.getSpriteMeta(ep, currentMedia.id)
             if (meta != null && meta.ready) {
                 val bytes = vm.api.fetchBytes(vm.api.spriteImgUrl(ep, currentMedia.id))
@@ -630,7 +779,7 @@ fun VideoPlayerScreen(
                 }
             }
             attempts++
-            delay(2200L)
+            delay(1800L)
         }
     }
 
@@ -721,7 +870,6 @@ fun VideoPlayerScreen(
                             useController = false
                             this.resizeMode = resizeMode
                             player = exoPlayer
-                            keepScreenOn = true
                         }
                     },
                     update = { pv ->
@@ -967,6 +1115,7 @@ fun VideoPlayerScreen(
                                     if (committed) {
                                         lastDragSeekEndWallMs = System.currentTimeMillis()
                                         lastDragSeekDir = if (accumSeekDeltaMs >= 0L) 1 else -1
+                                        notifyAiSubtitleFocusIfRunning(finalSeek)
                                     }
                                     exoPlayer.seekTo(finalSeek)
                                     positionMs = finalSeek
@@ -989,6 +1138,74 @@ fun VideoPlayerScreen(
                             )
                         }
                 )
+            }
+
+            // 2.5 Live Zero-Latency / Progressive VideoCaptioner AI Subtitle Overlay
+            val showLiveAiSub = shouldRunAiSub && !liveAiCueText.isNullOrBlank()
+            if (showLiveAiSub) {
+                val bottomPad = when {
+                    isPortrait -> 78.dp
+                    showControls && !uiLocked -> 124.dp
+                    else -> 28.dp
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(
+                            start = 24.dp,
+                            end = if (isPortrait && showControls && !uiLocked) 80.dp else 24.dp,
+                            bottom = bottomPad
+                        )
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xB305070C))
+                        .border(0.6.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 13.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = liveAiCueText ?: "",
+                        color = Color.White,
+                        style = CinemaTextStyle,
+                        fontSize = if (isPortrait) 15.sp else 17.sp,
+                        lineHeight = if (isPortrait) 21.sp else 24.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            // 2.6 Subtle First-Window On-Demand AI Subtitle Extraction Pill
+            val isGeneratingFirstWindow = shouldRunAiSub &&
+                aiSubStatus != null &&
+                !aiSubStatus!!.hasSrtNow &&
+                (aiSubStatus!!.state == "queued" || aiSubStatus!!.state == "running") &&
+                !isLongPressBoosting
+            AnimatedVisibility(
+                visible = isGeneratingFirstWindow,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = if (showControls && !uiLocked) 66.dp else 16.dp)
+            ) {
+                LiquidGlassSurface(cornerRadius = 99.dp, forceCinemaDark = true) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(Icons.Rounded.Translate, contentDescription = null, tint = WatchRuby, modifier = Modifier.size(13.5.dp))
+                        Text(
+                            text = "点播优先提取汉化字幕...",
+                            color = Color.White,
+                            style = CinemaTextStyle,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
             }
 
             // 3. Long-Press Speed Boost Capsule
@@ -1351,6 +1568,7 @@ fun VideoPlayerScreen(
                                         if (!cancelled) {
                                             exoPlayer.seekTo(finalMs)
                                             positionMs = finalMs
+                                            notifyAiSubtitleFocusIfRunning(finalMs)
                                         }
                                         isScrubbing = false
                                         scrubPrecisionGear = 1.0f
@@ -1440,7 +1658,13 @@ fun VideoPlayerScreen(
                                         .tactileGlassClickable { showTrackSheet = true },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.Subtitles, contentDescription = "音轨字幕", tint = Color.White, modifier = Modifier.size(18.dp))
+                                    val subHighlighted = shouldRunAiSub && (aiSubStatus?.hasSrtNow == true || aiSubStatus?.state == "running")
+                                    Icon(
+                                        Icons.Rounded.Subtitles,
+                                        contentDescription = "音轨字幕",
+                                        tint = if (subHighlighted) WatchRuby else Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
                         }
@@ -1507,6 +1731,7 @@ fun VideoPlayerScreen(
                                             if (!cancelled) {
                                                 exoPlayer.seekTo(finalMs)
                                                 positionMs = finalMs
+                                                notifyAiSubtitleFocusIfRunning(finalMs)
                                             }
                                             isScrubbing = false
                                             scrubPrecisionGear = 1.0f
@@ -1666,7 +1891,13 @@ fun VideoPlayerScreen(
                                                 ),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Rounded.Subtitles, contentDescription = "音轨字幕", tint = Color.White, modifier = Modifier.size(19.dp))
+                                            val subHighlighted = shouldRunAiSub && (aiSubStatus?.hasSrtNow == true || aiSubStatus?.state == "running")
+                                            Icon(
+                                                Icons.Rounded.Subtitles,
+                                                contentDescription = "音轨字幕",
+                                                tint = if (subHighlighted) WatchRuby else Color.White,
+                                                modifier = Modifier.size(19.dp)
+                                            )
                                         }
                                     }
                                 }
@@ -1863,6 +2094,48 @@ fun VideoPlayerScreen(
         TrackSelectorSheet(
             exoPlayer = exoPlayer,
             tracks = currentTracks,
+            aiSubtitleMode = settings.aiSubtitleMode,
+            autoAiSubtitleOnDemand = settings.autoAiSubtitleOnDemand,
+            aiSubStatus = aiSubStatus,
+            folderPrecacheSummary = folderPrecacheSummary,
+            onSelectAiMode = { mode ->
+                vm.prefs.updateSettings { it.copy(aiSubtitleMode = mode) }
+                if (mode != AiSubtitleMode.OFF) {
+                    manualAiSubRequested = true
+                    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
+                        .buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                        .build()
+                }
+            },
+            onToggleAutoOnDemand = { enabled ->
+                vm.prefs.updateSettings { it.copy(autoAiSubtitleOnDemand = enabled) }
+            },
+            onTriggerNowOrRegenerate = { forceRegen ->
+                if (settings.aiSubtitleMode == AiSubtitleMode.OFF) {
+                    vm.prefs.updateSettings { it.copy(aiSubtitleMode = AiSubtitleMode.ZH_ONLY) }
+                }
+                manualAiSubRequested = true
+                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
+                    .buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
+                scope.launch {
+                    val curFocus = exoPlayer.currentPosition.coerceAtLeast(0L)
+                    vm.api.requestAiSubtitle(ep, currentMedia.id, curFocus, "on_demand", force = forceRegen)?.let {
+                        aiSubStatus = it
+                        if (forceRegen) aiSubLoadedRev = -1
+                    }
+                }
+            },
+            onPrecacheCurrentFolder = {
+                scope.launch {
+                    folderPrecacheSummary = vm.api.precacheFolderSubtitles(ep, folderPath)
+                }
+            },
+            onNativeSubtitleChosen = {
+                vm.prefs.updateSettings { it.copy(aiSubtitleMode = AiSubtitleMode.OFF) }
+            },
             onDismiss = { showTrackSheet = false }
         )
     }
@@ -2560,20 +2833,120 @@ private fun PlayerSpeedSheet(
 private fun TrackSelectorSheet(
     exoPlayer: ExoPlayer,
     tracks: Tracks,
+    aiSubtitleMode: AiSubtitleMode,
+    autoAiSubtitleOnDemand: Boolean,
+    aiSubStatus: AiSubtitleJobStatus?,
+    folderPrecacheSummary: FolderPrecacheSummary?,
+    onSelectAiMode: (AiSubtitleMode) -> Unit,
+    onToggleAutoOnDemand: (Boolean) -> Unit,
+    onTriggerNowOrRegenerate: (force: Boolean) -> Unit,
+    onPrecacheCurrentFolder: () -> Unit,
+    onNativeSubtitleChosen: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val audioGroups = remember(tracks) { tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO } }
     val textGroups = remember(tracks) { tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT } }
+    val scrollState = rememberScrollState()
 
     SpatialModalSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(scrollState)
                 .navigationBarsPadding()
                 .padding(horizontal = 18.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            SheetGlassHeader(title = "音轨与字幕", subtitle = "自动匹配同文件夹外挂 SRT / ASS / VTT", onClose = onDismiss)
+            SheetGlassHeader(
+                title = "音轨与智能字幕",
+                subtitle = "VideoCaptioner RTX GPU 点播优先汉化 · 缓存固定于电脑 C 盘",
+                onClose = onDismiss
+            )
+
+            // VideoCaptioner AI Subtitle Section
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .obsidianSpecularCard(cornerRadius = 16.dp, selected = aiSubtitleMode != AiSubtitleMode.OFF)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("智能多语种汉化字幕", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    val statusDesc = when {
+                        aiSubStatus?.complete == true -> "C盘已缓存 · 0ms就绪"
+                        aiSubStatus?.state == "running" || aiSubStatus?.state == "queued" -> {
+                            val pct = ((aiSubStatus.progress) * 100f).roundToInt()
+                            if (aiSubStatus.hasSrtNow) "边看边译 $pct% (已出轴)" else "点播优先生成中 $pct%"
+                        }
+                        aiSubStatus?.engineInstalled == false -> "电脑端未就绪"
+                        else -> "点播实时待命"
+                    }
+                    Text(
+                        text = statusDesc,
+                        color = if (aiSubStatus?.complete == true || aiSubStatus?.hasSrtNow == true) WatchRuby else TextMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                val modeScroll = rememberScrollState()
+                Row(
+                    modifier = Modifier.horizontalScroll(modeScroll),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    AiSubtitleMode.entries.forEach { mode ->
+                        SpatialChoicePill(
+                            text = mode.label,
+                            selected = aiSubtitleMode == mode,
+                            isScrolling = { modeScroll.isScrollInProgress },
+                            onClick = { onSelectAiMode(mode) }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(11.dp))
+                        .tactileGlassClickable { onToggleAutoOnDemand(!autoAiSubtitleOnDemand) }
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("无外挂字幕时点播自动汉化", color = TextSecondary, fontSize = 12.sp)
+                    Text(
+                        text = if (autoAiSubtitleOnDemand) "已开启" else "已关闭",
+                        color = if (autoAiSubtitleOnDemand) WatchRuby else TextMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SpatialChoicePill(
+                        text = if (aiSubStatus?.complete == true) "重新生成本集" else "立即点播汉化本集",
+                        selected = false,
+                        onClick = { onTriggerNowOrRegenerate(aiSubStatus?.complete == true) }
+                    )
+                    SpatialChoicePill(
+                        text = if ((folderPrecacheSummary?.batchPending ?: aiSubStatus?.batchPending ?: 0) > 0) {
+                            "目录后台预热中 (${folderPrecacheSummary?.batchPending ?: aiSubStatus?.batchPending})"
+                        } else {
+                            "预缓存本目录全部视频"
+                        },
+                        selected = (folderPrecacheSummary?.batchPending ?: aiSubStatus?.batchPending ?: 0) > 0,
+                        onClick = onPrecacheCurrentFolder
+                    )
+                }
+            }
 
             Text("音轨 (${audioGroups.size})", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
             if (audioGroups.isEmpty()) {
@@ -2600,7 +2973,7 @@ private fun TrackSelectorSheet(
                 }
             }
 
-            Text("字幕 (${textGroups.size})", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+            Text("本地/内封字幕 (${textGroups.size})", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2614,7 +2987,7 @@ private fun TrackSelectorSheet(
                     }
                     .padding(12.5.dp)
             ) {
-                Text("关闭字幕", color = TextSecondary, fontSize = 13.sp)
+                Text("关闭本地外挂字幕", color = TextSecondary, fontSize = 13.sp)
             }
             textGroups.forEachIndexed { idx, group ->
                 val fmt = group.getTrackFormat(0)
@@ -2622,8 +2995,9 @@ private fun TrackSelectorSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .obsidianSpecularCard(cornerRadius = 15.dp, selected = group.isSelected)
+                        .obsidianSpecularCard(cornerRadius = 15.dp, selected = group.isSelected && aiSubtitleMode == AiSubtitleMode.OFF)
                         .tactileGlassClickable {
+                            onNativeSubtitleChosen()
                             exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
                                 .buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)

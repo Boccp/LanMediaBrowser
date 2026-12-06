@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -69,6 +71,7 @@ import coil.request.ImageRequest
 import com.lanmediabrowser.data.api.ViewportBandwidthScheduler
 import com.lanmediabrowser.data.model.FilterState
 import com.lanmediabrowser.data.model.FolderItem
+import com.lanmediabrowser.data.model.FolderPrecacheSummary
 import com.lanmediabrowser.data.model.MediaTypeFilter
 import com.lanmediabrowser.data.model.ViewMode
 import com.lanmediabrowser.ui.MainViewModel
@@ -79,6 +82,7 @@ import com.lanmediabrowser.ui.components.InlinePreviewController
 import com.lanmediabrowser.ui.components.MediaThumbnailCard
 import com.lanmediabrowser.ui.components.MinimalColorBlockTile
 import com.lanmediabrowser.ui.components.SearchAndFuzzyFilterHeader
+import com.lanmediabrowser.ui.components.SheetGlassHeader
 import com.lanmediabrowser.ui.components.StructuredFilterAndSortSheet
 import com.lanmediabrowser.ui.components.ViewSettingsBottomSheet
 import com.lanmediabrowser.ui.components.VirtualizedMediaGrid
@@ -87,6 +91,8 @@ import com.lanmediabrowser.ui.glass.Ios26SpatialBackground
 import com.lanmediabrowser.ui.glass.LiquidBackdropState
 import com.lanmediabrowser.ui.glass.LiquidGlassSurface
 import com.lanmediabrowser.ui.glass.LocalLiquidBackdrop
+import com.lanmediabrowser.ui.glass.SpatialChoicePill
+import com.lanmediabrowser.ui.glass.SpatialModalSheet
 import com.lanmediabrowser.ui.glass.SpatialSecondaryButton
 import com.lanmediabrowser.ui.glass.obsidianSpecularCard
 import com.lanmediabrowser.ui.glass.recordLiquidBackdrop
@@ -133,6 +139,8 @@ fun BrowserScreen(
     var showFilterSheet by remember { mutableStateOf(false) }
     var showViewSheet by remember { mutableStateOf(false) }
     var showHistorySheet by remember { mutableStateOf(false) }
+    var showPrecacheSheet by remember { mutableStateOf(false) }
+    var precacheSummary by remember { mutableStateOf<FolderPrecacheSummary?>(null) }
     var minimapExpanded by remember { mutableStateOf(false) }
     var highlightedMediaId by remember { mutableStateOf<String?>(null) }
     var addedToast by remember { mutableStateOf(false) }
@@ -518,6 +526,24 @@ fun BrowserScreen(
                         }
 
                         GlassRoundIconButton(
+                            onClick = {
+                                scope.launch {
+                                    precacheSummary = vm.api.getSubtitleQueueHealth(ep)
+                                }
+                                showPrecacheSheet = true
+                            },
+                            contentDesc = "智能汉化字幕预缓存",
+                            activeHighlight = (precacheSummary?.batchPending ?: 0) > 0
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Translate,
+                                contentDescription = null,
+                                tint = if ((precacheSummary?.batchPending ?: 0) > 0) WatchRuby else art.chromeFg.copy(alpha = 0.88f),
+                                modifier = Modifier.size(18.5.dp)
+                            )
+                        }
+
+                        GlassRoundIconButton(
                             onClick = { vm.triggerOneTapHistoryLocate() },
                             contentDesc = "定位上次位置"
                         ) {
@@ -785,6 +811,84 @@ fun BrowserScreen(
             onClearAllHistory = { vm.clearAllHistory() },
             onDismiss = { showHistorySheet = false }
         )
+    }
+
+    if (showPrecacheSheet) {
+        LaunchedEffect(ep.baseUrl) {
+            while (true) {
+                precacheSummary = vm.api.getSubtitleQueueHealth(ep)
+                delay(1800L)
+            }
+        }
+        val videoTotalInFolder = remember(visibleItems) { visibleItems.count { it.isVideo } }
+        val cachedVideosInFolder = remember(visibleItems) { visibleItems.count { it.isVideo && (it.aiSubCached || it.subtitles.isNotEmpty()) } }
+
+        SpatialModalSheet(onDismissRequest = { showPrecacheSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SheetGlassHeader(
+                    title = "目录字幕一键预缓存",
+                    subtitle = "VideoCaptioner RTX GPU 后台汉化 · 模型与字幕仅存电脑 C 盘",
+                    onClose = { showPrecacheSheet = false }
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .obsidianSpecularCard(cornerRadius = 16.dp, selected = (precacheSummary?.batchPending ?: 0) > 0)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "当前目录共 $videoTotalInFolder 个视频 · 已有字幕 $cachedVideosInFolder 个",
+                        color = TextPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    val queueDesc = when {
+                        precacheSummary?.engineInstalled == false -> "未检测到电脑端 C 盘 VideoCaptioner 环境"
+                        (precacheSummary?.batchPending ?: 0) > 0 ->
+                            "后台队列剩余 ${precacheSummary?.batchPending} 集（已完成 ${precacheSummary?.batchCompleted ?: 0} 集）· 手机点播观看自动插队优先"
+                        else -> "空闲待命 · 预缓存完成后手机/电脑打开任意视频真正 0 延时出汉化字幕"
+                    }
+                    Text(queueDesc, color = TextSecondary, fontSize = 12.sp)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    SpatialChoicePill(
+                        text = "一键预缓存本目录全部视频",
+                        selected = (precacheSummary?.batchPending ?: 0) == 0,
+                        onClick = {
+                            scope.launch {
+                                precacheSummary = vm.api.precacheFolderSubtitles(ep, currentPath)
+                                vm.openFolder(currentPath, pushCurrentToStack = false)
+                            }
+                        }
+                    )
+                    if ((precacheSummary?.batchPending ?: 0) > 0) {
+                        SpatialChoicePill(
+                            text = "停止后台队列",
+                            selected = false,
+                            onClick = {
+                                scope.launch {
+                                    vm.api.cancelFolderPrecache(ep)
+                                    precacheSummary = vm.api.getSubtitleQueueHealth(ep)
+                                }
+                            }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 package com.lanmediabrowser.data.prefs
 
 import android.content.Context
+import com.lanmediabrowser.data.model.AiSubtitleMode
 import com.lanmediabrowser.data.model.ArtStyleMode
 import com.lanmediabrowser.data.model.ConnectionMode
 import com.lanmediabrowser.data.model.LongTermBrowserSettings
@@ -39,6 +40,8 @@ class UserPreferences(context: Context) {
             .putFloat("long_press_speed", next.longPressSpeedBoost)
             .putBoolean("preview_muted", next.previewAudioMuted)
             .putString("playback_end_mode", next.playbackEndMode.name)
+            .putString("ai_subtitle_mode", next.aiSubtitleMode.name)
+            .putBoolean("auto_ai_subtitle_od", next.autoAiSubtitleOnDemand)
             .apply()
     }
 
@@ -69,6 +72,10 @@ class UserPreferences(context: Context) {
             ArtStyleMode.valueOf(sp.getString("art_style", ArtStyleMode.OBSIDIAN_CRYSTAL.name)!!)
         }.getOrDefault(ArtStyleMode.OBSIDIAN_CRYSTAL)
 
+        val aiMode = runCatching {
+            AiSubtitleMode.valueOf(sp.getString("ai_subtitle_mode", AiSubtitleMode.ZH_ONLY.name)!!)
+        }.getOrDefault(AiSubtitleMode.ZH_ONLY)
+
         return LongTermBrowserSettings(
             artStyle = art,
             viewMode = vm,
@@ -80,7 +87,9 @@ class UserPreferences(context: Context) {
             sortAscending = sp.getBoolean("sort_asc", true),
             longPressSpeedBoost = sp.getFloat("long_press_speed", 2.0f),
             previewAudioMuted = sp.getBoolean("preview_muted", true),
-            playbackEndMode = pem
+            playbackEndMode = pem,
+            aiSubtitleMode = aiMode,
+            autoAiSubtitleOnDemand = sp.getBoolean("auto_ai_subtitle_od", true)
         )
     }
 
