@@ -14,6 +14,7 @@ import com.lanmediabrowser.data.model.WatchProgress
 import com.lanmediabrowser.data.model.WatchedInterval
 import com.lanmediabrowser.ui.components.FloatingMinimapPhysics
 import com.lanmediabrowser.ui.components.MinimalColorBlockSpec
+import com.lanmediabrowser.ui.screens.PlayerTimeAndSeekMath
 import com.lanmediabrowser.ui.theme.artThemeFor
 import com.lanmediabrowser.util.FuzzyMatcher
 import com.lanmediabrowser.util.WatchIntervalTracker
@@ -204,5 +205,39 @@ class CoreLogicTest {
         assertEquals(0f, artThemeFor(ArtStyleMode.SWISS_INTERNATIONAL).cornerScale, 0.001f)
         assertEquals(0f, artThemeFor(ArtStyleMode.CONSTRUCTIVISM).cornerScale, 0.001f)
         assertTrue(artThemeFor(ArtStyleMode.HUB_STYLE).onAccentPrimary.luminance() < 0.01f)
+    }
+
+    @Test
+    fun testV240PlayerTimeFrameAndUrgentSeekMath() {
+        // 1. Millisecond-exact timestamp formatting
+        assertEquals("00:00.000", PlayerTimeAndSeekMath.formatPreciseTimeMs(0L))
+        assertEquals("01:24.367", PlayerTimeAndSeekMath.formatPreciseTimeMs(84_367L))
+        assertEquals("1:02:03.009", PlayerTimeAndSeekMath.formatPreciseTimeMs(3_723_009L))
+
+        // 2. Exact frame number calculation across standard & fractional frame rates + invalid fallback
+        assertEquals(0L, PlayerTimeAndSeekMath.computeFrameNumber(0L, 60f))
+        assertEquals(60L, PlayerTimeAndSeekMath.computeFrameNumber(1000L, 60f))
+        assertEquals(240L, PlayerTimeAndSeekMath.computeFrameNumber(10_010L, 23.976f))
+        assertEquals(30L, PlayerTimeAndSeekMath.computeFrameNumber(1000L, 0f)) // fallback 30fps
+
+        // 3. Urgent / consecutive horizontal drag seek acceleration (monotonic & bounded <= 6.0x)
+        val calmSingle = PlayerTimeAndSeekMath.computeUrgentSeekGain(streak = 1, speedDpPerSec = 180f)
+        val fastSingle = PlayerTimeAndSeekMath.computeUrgentSeekGain(streak = 1, speedDpPerSec = 900f)
+        val streakCalm = PlayerTimeAndSeekMath.computeUrgentSeekGain(streak = 3, speedDpPerSec = 180f)
+        val urgentStreak = PlayerTimeAndSeekMath.computeUrgentSeekGain(streak = 4, speedDpPerSec = 1250f)
+        val extremeCap = PlayerTimeAndSeekMath.computeUrgentSeekGain(streak = 10, speedDpPerSec = 5000f)
+
+        assertEquals(1.0f, calmSingle, 0.001f)
+        assertTrue("Fast thumb velocity accelerates seek gain", fastSingle > calmSingle * 2.0f)
+        assertTrue("Consecutive drags in same direction accelerate seek gain", streakCalm > calmSingle * 2.0f)
+        assertTrue("Combined streak + urgent velocity boosts higher", urgentStreak > fastSingle && urgentStreak > streakCalm)
+        assertEquals(6.0f, extremeCap, 0.001f)
+
+        // 4. Two-finger view rotation normalization & cardinal angle snapping
+        assertEquals(90f, PlayerTimeAndSeekMath.snapRotationDegrees(87.2f), 0.001f)
+        assertEquals(0f, PlayerTimeAndSeekMath.snapRotationDegrees(-3.1f), 0.001f)
+        assertEquals(-90f, PlayerTimeAndSeekMath.snapRotationDegrees(271.5f), 0.001f)
+        assertEquals(180f, PlayerTimeAndSeekMath.snapRotationDegrees(-178.0f), 0.001f)
+        assertEquals(33f, PlayerTimeAndSeekMath.snapRotationDegrees(33f), 0.001f)
     }
 }
