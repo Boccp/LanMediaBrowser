@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -792,43 +793,36 @@ private fun ThumbnailMediaSurface(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 6.dp)
+                    .padding(top = 4.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(Color(0x99080A0F))
-                    .border(0.7.dp, Color.White.copy(alpha = 0.40f), RoundedCornerShape(99.dp))
-                    .padding(horizontal = 9.dp, vertical = 3.dp)
+                    .background(Color(0x88080A0F))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(99.dp))
+                    .padding(horizontal = 6.5.dp, vertical = 1.5.dp)
             ) {
                 val curStr = Formatters.formatDuration(previewController.previewPositionMs)
                 val totStr = Formatters.formatDuration(previewController.previewDurationMs.coerceAtLeast(item.durationMs))
                 Text(
-                    text = if (videoReady) "$curStr / $totStr" else "预览加载中",
+                    text = if (videoReady) "$curStr / $totStr" else "加载中",
                     color = Color.White,
-                    fontSize = 10.sp,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    fontSize = 8.5.sp,
+                    lineHeight = 9.5.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
         } else {
+            val hasBottomWatchBar = !showBottomOverlayGradient && !compactBadges && item.isVideo && item.watch != null &&
+                (item.watch.intervals.isNotEmpty() || item.watch.lastPosMs > 0L)
+
             if (showBottomOverlayGradient) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(92.dp)
+                        .height(88.dp)
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(Color.Transparent, Color(0xCC06080C))
-                            )
-                        )
-                )
-            } else if (!compactBadges) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(30.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color(0x9906080C))
                             )
                         )
                 )
@@ -839,16 +833,18 @@ private fun ThumbnailMediaSurface(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(6.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0x7A080A0F))
-                            .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                            .padding(start = 3.5.dp, top = 3.5.dp)
+                            .clip(RoundedCornerShape(3.5.dp))
+                            .background(Color(0x6606080C))
+                            .padding(horizontal = 3.dp, vertical = 0.6.dp)
                     ) {
                         Text(
                             text = badge,
-                            color = Color.White.copy(alpha = 0.88f),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold
+                            color = Color.White.copy(alpha = 0.86f),
+                            fontSize = 7.2.sp,
+                            lineHeight = 8.sp,
+                            letterSpacing = (-0.25).sp,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
@@ -859,10 +855,10 @@ private fun ThumbnailMediaSurface(
                 WatchCompletionGlyph(
                     watchedRatio = watchedRatio,
                     lastPosRatio = lastPosRatio,
-                    glyphSize = 10.5.dp,
+                    glyphSize = 8.5.dp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(5.dp)
+                        .padding(3.5.dp)
                 )
             }
 
@@ -871,17 +867,24 @@ private fun ThumbnailMediaSurface(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(
-                            end = if (compactBadges) 4.dp else 6.dp,
-                            bottom = if (item.watch != null && !compactBadges) 9.dp else 4.dp
+                            end = if (compactBadges) 2.5.dp else 3.5.dp,
+                            bottom = when {
+                                hasBottomWatchBar -> 5.5.dp
+                                compactBadges -> 2.5.dp
+                                else -> 3.5.dp
+                            }
                         )
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0x8A080A0F))
-                        .padding(horizontal = if (compactBadges) 4.dp else 5.5.dp, vertical = 1.5.dp)
+                        .clip(RoundedCornerShape(3.5.dp))
+                        .background(Color(0x7206080C))
+                        .padding(horizontal = if (compactBadges) 2.5.dp else 3.2.dp, vertical = 0.6.dp)
                 ) {
                     Text(
                         text = Formatters.formatDuration(item.durationMs),
-                        color = Color.White.copy(alpha = 0.92f),
-                        fontSize = if (compactBadges) 8.5.sp else 10.sp,
+                        color = Color.White.copy(alpha = 0.90f),
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        fontSize = if (compactBadges) 7.sp else 7.8.sp,
+                        lineHeight = 8.5.sp,
+                        letterSpacing = (-0.2).sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -894,10 +897,10 @@ private fun ThumbnailMediaSurface(
             DiscontinuousProgressBar(
                 watch = item.watch,
                 durationMs = item.durationMs.coerceAtLeast(1L),
-                barHeight = 3.dp,
+                barHeight = 2.dp,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                    .padding(horizontal = 3.dp, vertical = 1.5.dp)
             )
         }
     }

@@ -164,9 +164,17 @@ namespace LanMediaServer.Net
                 case ".mts":
                 case ".m2ts": return "video/mp2t";
                 case ".flv": return "video/x-flv";
-                case ".wmv": return "video/x-ms-wmv";
+                case ".f4v": return "video/mp4";
+                case ".wmv":
+                case ".asf": return "video/x-ms-wmv";
                 case ".mpg":
-                case ".mpeg": return "video/mpeg";
+                case ".mpeg":
+                case ".vob": return "video/mpeg";
+                case ".rmvb":
+                case ".rm": return "application/vnd.rn-realmedia-vbr";
+                case ".ogv":
+                case ".ogm": return "video/ogg";
+                case ".divx": return "video/x-msvideo";
                 case ".3gp": return "video/3gpp";
                 case ".jpg":
                 case ".jpeg":

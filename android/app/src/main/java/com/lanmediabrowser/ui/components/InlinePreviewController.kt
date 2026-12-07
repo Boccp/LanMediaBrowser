@@ -22,6 +22,9 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mp4.Mp4Extractor
+import androidx.media3.extractor.ts.TsExtractor
 import com.lanmediabrowser.data.api.NetworkClients
 import com.lanmediabrowser.data.api.ViewportBandwidthScheduler
 import java.lang.ref.WeakReference
@@ -117,8 +120,12 @@ class InlinePreviewController(context: Context) {
             .setEnableDecoderFallback(true)
 
         val dataSourceFactory = OkHttpDataSource.Factory(NetworkClients.sharedHttpClient)
-        val mediaSourceFactory = DefaultMediaSourceFactory(appContext)
-            .setDataSourceFactory(dataSourceFactory)
+        val extractorsFactory = DefaultExtractorsFactory()
+            .setConstantBitrateSeekingEnabled(true)
+            .setConstantBitrateSeekingAlwaysEnabled(true)
+            .setMp4ExtractorFlags(Mp4Extractor.FLAG_WORKAROUND_IGNORE_EDIT_LISTS)
+            .setTsExtractorTimestampSearchBytes(1800 * TsExtractor.TS_PACKET_SIZE)
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
 
         return ExoPlayer.Builder(appContext, renderers)
             .setMediaSourceFactory(mediaSourceFactory)

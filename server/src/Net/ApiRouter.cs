@@ -78,6 +78,16 @@ namespace LanMediaServer.Net
                 HandleStream(ctx, p == "/api/preview-stream");
                 return;
             }
+            if (p == "/api/remux-stream")
+            {
+                HandleRemuxStream(ctx);
+                return;
+            }
+            if (p == "/api/probe")
+            {
+                HandleProbe(ctx);
+                return;
+            }
             if (p == "/api/sprite-meta")
             {
                 HandleSpriteMeta(ctx);
@@ -203,7 +213,7 @@ namespace LanMediaServer.Net
             resp["hostName"] = Environment.MachineName;
             resp["httpPort"] = _boundPort;
             resp["version"] = "1.0";
-            resp["versionCode"] = 260;
+            resp["versionCode"] = 270;
             resp["apkBytes"] = apkBytes;
             resp["ffmpegReady"] = !string.IsNullOrEmpty(AppConfig.ResolveFfmpegPath());
             resp["aiSubtitleReady"] = SubtitleEngineService.IsEngineInstalled;
@@ -761,6 +771,110 @@ namespace LanMediaServer.Net
 
             // Direct zero-copy byte-range streaming for native hardware MediaCodec playback & instant seek
             RangeStreamer.StreamFile(ctx, fullPath);
+        }
+
+        private static void HandleProbe(HttpRequestContext ctx)
+        {
+            string id = GetQueryParam(ctx, "id", "");
+            string fullPath = PathRegistry.DecodeMediaId(id);
+            if (string.IsNullOrEmpty(fullPath) || !PathRegistry.IsPathAllowed(fullPath) || !File.Exists(fullPath))
+            {
+                HttpServer.WriteJsonResponse(ctx, 404, "{\"ok\":false}");
+                return;
+            }
+            FileInfo fi = new FileInfo(fullPath);
+            bool isVid = PathRegistry.IsVideoExt(fi.Extension);
+            MediaMeta meta = MediaProbe.GetOrProbeSync(fi, isVid);
+            Dictionary<string, object> res = new Dictionary<string, object>();
+            res["ok"] = true;
+            res["width"] = meta != null ? meta.w : 0;
+            res["height"] = meta != null ? meta.h : 0;
+            res["durationMs"] = meta != null ? meta.d : 0L;
+            WriteJsonObj(ctx, 200, res);
+        }
+
+        private static void HandleRemuxStream(HttpRequestContext ctx)
+        {
+            string id = GetQueryParam(ctx, "id", "");
+            long startMs = GetQueryLong(ctx, "startMs", 0L);
+            string fullPath = PathRegistry.DecodeMediaId(id);
+            if (string.IsNullOrEmpty(fullPath) || !PathRegistry.IsPathAllowed(fullPath) || !File.Exists(fullPath))
+            {
+                HttpServer.WriteJsonResponse(ctx, 404, "{\"ok\":false,\"error\":\"Media not found\"}");
+                return;
+            }
+
+            string ffmpeg = AppConfig.ResolveFfmpegPath();
+            if (string.IsNullOrEmpty(ffmpeg) || !File.Exists(ffmpeg))
+            {
+                RangeStreamer.StreamFile(ctx, fullPath);
+                return;
+            }
+
+            FileInfo fi = new FileInfo(fullPath);
+            string vCodec = MediaProbe.GetVideoCodecFast(fi);
+            string ext = fi.Extension.ToLowerInvariant();
+            bool canCopyVideo = (vCodec == "h264" || vCodec == "hevc") && ext != ".avi";
+
+            double startSec = Math.Max(0.0, startMs / 1000.0);
+            string ssArg = startMs > 0
+                ? ("-ss " + startSec.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " ")
+                : "";
+            string vArgs = canCopyVideo
+                ? "-c:v copy "
+                : "-c:v libx264 -preset ultrafast -tune zerolatency -crf 21 -pix_fmt yuv420p ";
+
+            string ffArgs = "-hide_banner -loglevel error -fflags +genpts " + ssArg +
+                            "-i \"" + fullPath + "\" -map 0:v:0 -map 0:a:0? " + vArgs +
+                            "-c:a aac -ac 2 -b:a 192k -avoid_negative_ts make_zero " +
+                            "-movflags frag_keyframe+empty_moov+default_base_moof -f mp4 pipe:1";
+
+            ctx.KeepAlive = false;
+            string hdr = "HTTP/1.1 200 OK\r\n" +
+                         "Content-Type: video/mp4\r\n" +
+                         "Connection: close\r\n" +
+                         "Cache-Control: no-store\r\n" +
+                         "Access-Control-Allow-Origin: *\r\n\r\n";
+            byte[] hdrBytes = Encoding.ASCII.GetBytes(hdr);
+            ctx.OutputStream.Write(hdrBytes, 0, hdrBytes.Length);
+            ctx.OutputStream.Flush();
+
+            if (ctx.Method == "HEAD") return;
+
+            System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo();
+            psi.FileName = ffmpeg;
+            psi.Arguments = ffArgs;
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.RedirectStandardOutput = true;
+
+            System.Diagnostics.Process proc = null;
+            try
+            {
+                proc = System.Diagnostics.Process.Start(psi);
+                if (proc == null) return;
+                Stream stdout = proc.StandardOutput.BaseStream;
+                byte[] buf = new byte[65536];
+                while (true)
+                {
+                    int read = stdout.Read(buf, 0, buf.Length);
+                    if (read <= 0) break;
+                    ctx.OutputStream.Write(buf, 0, read);
+                }
+                ctx.OutputStream.Flush();
+            }
+            catch
+            {
+                // Client disconnected on new seek or exit -> normal
+            }
+            finally
+            {
+                if (proc != null)
+                {
+                    try { if (!proc.HasExited) proc.Kill(); } catch { }
+                    try { proc.Dispose(); } catch { }
+                }
+            }
         }
 
         private static void HandleSpriteMeta(HttpRequestContext ctx)

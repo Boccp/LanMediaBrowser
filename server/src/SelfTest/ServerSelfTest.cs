@@ -104,7 +104,7 @@ namespace LanMediaServer.SelfTest
 
                         // Test Ping + AI Subtitle Engine C: SSD availability
                         string pingJson = HttpGetString(baseUrl + "/api/ping");
-                        Assert(pingJson.Contains("\"ok\":true") && pingJson.Contains("\"1.0\"") && pingJson.Contains("\"versionCode\":260"), "/api/ping V1.0 + versionCode 260 ok");
+                        Assert(pingJson.Contains("\"ok\":true") && pingJson.Contains("\"1.0\"") && pingJson.Contains("\"versionCode\":270"), "/api/ping V1.0 + versionCode 270 ok");
                         string aiHealthJson = HttpGetString(baseUrl + "/api/ai-subtitle/status");
                         Assert(aiHealthJson.Contains("\"ok\":true") && aiHealthJson.Contains("\"engineInstalled\":true"), "/api/ai-subtitle/status VideoCaptioner C: engine detected");
 
@@ -157,6 +157,22 @@ namespace LanMediaServer.SelfTest
                                 {
                                     rangeResp.GetResponseStream().CopyTo(ms);
                                     Assert(ms.Length == 1024, "HTTP 206 exact 1024-byte slice");
+                                }
+                            }
+
+                            // Test Synchronous /api/probe & Zero-Copy Fragmented MP4 /api/remux-stream Seek Fallback
+                            string probeJson = HttpGetString(baseUrl + "/api/probe?id=" + vidId);
+                            Assert(probeJson.Contains("\"durationMs\":") && !probeJson.Contains("\"durationMs\":0"), "/api/probe synchronous duration ok");
+                            HttpWebRequest remuxReq = (HttpWebRequest)WebRequest.Create(baseUrl + "/api/remux-stream?id=" + vidId + "&startMs=2000");
+                            using (HttpWebResponse remuxResp = (HttpWebResponse)remuxReq.GetResponse())
+                            {
+                                Assert((int)remuxResp.StatusCode == 200, "/api/remux-stream 200 OK");
+                                using (MemoryStream rms = new MemoryStream())
+                                {
+                                    remuxResp.GetResponseStream().CopyTo(rms);
+                                    byte[] rBytes = rms.ToArray();
+                                    string headAscii = Encoding.ASCII.GetString(rBytes, 0, Math.Min(64, rBytes.Length));
+                                    Assert(rBytes.Length > 512 && headAscii.Contains("ftyp"), "/api/remux-stream valid fragmented MP4 output from startMs=2000");
                                 }
                             }
 

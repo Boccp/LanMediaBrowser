@@ -139,6 +139,21 @@ class LanMediaClient {
     fun streamUrl(ep: ServerEndpoint, mediaId: String): String =
         "${ep.baseUrl}/api/stream?id=${Uri.encode(mediaId)}"
 
+    fun remuxStreamUrl(ep: ServerEndpoint, mediaId: String, startMs: Long): String =
+        "${ep.baseUrl}/api/remux-stream?id=${Uri.encode(mediaId)}&startMs=${startMs.coerceAtLeast(0L)}"
+
+    suspend fun probeMedia(ep: ServerEndpoint, mediaId: String): Triple<Int, Int, Long>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val obj = getJson("${ep.baseUrl}/api/probe?id=${Uri.encode(mediaId)}")
+            if (!obj.optBoolean("ok", false)) return@withContext null
+            Triple(
+                obj.optInt("width", 0),
+                obj.optInt("height", 0),
+                obj.optLong("durationMs", 0L)
+            )
+        }.getOrNull()
+    }
+
     fun previewStreamUrl(ep: ServerEndpoint, mediaId: String): String =
         "${ep.baseUrl}/api/preview-stream?id=${Uri.encode(mediaId)}"
 

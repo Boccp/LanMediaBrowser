@@ -135,6 +135,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem as ExoMediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -145,6 +146,9 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mp4.Mp4Extractor
+import androidx.media3.extractor.ts.TsExtractor
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
@@ -276,6 +280,9 @@ fun VideoPlayerScreen(
     var durationMs by remember(currentMedia.id) { mutableLongStateOf(currentMedia.durationMs.coerceAtLeast(0L)) }
     var positionMs by remember(currentMedia.id) { mutableLongStateOf(currentMedia.watch?.lastPosMs ?: 0L) }
     var bufferedMs by remember(currentMedia.id) { mutableLongStateOf(0L) }
+    var isServerRemuxMode by remember(currentMedia.id) { mutableStateOf(false) }
+    var remuxBaseOffsetMs by remember(currentMedia.id) { mutableLongStateOf(0L) }
+    var lastRequestedNativeSeekMs by remember(currentMedia.id) { mutableLongStateOf(-1L) }
 
     var showControls by remember { mutableStateOf(true) }
     var uiLocked by remember { mutableStateOf(false) }
@@ -440,8 +447,12 @@ fun VideoPlayerScreen(
             .setEnableDecoderFallback(true)
 
         val dataSourceFactory = OkHttpDataSource.Factory(NetworkClients.sharedHttpClient)
-        val mediaSourceFactory = DefaultMediaSourceFactory(context)
-            .setDataSourceFactory(dataSourceFactory)
+        val extractorsFactory = DefaultExtractorsFactory()
+            .setConstantBitrateSeekingEnabled(true)
+            .setConstantBitrateSeekingAlwaysEnabled(true)
+            .setMp4ExtractorFlags(Mp4Extractor.FLAG_WORKAROUND_IGNORE_EDIT_LISTS)
+            .setTsExtractorTimestampSearchBytes(1800 * TsExtractor.TS_PACKET_SIZE)
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
 
         ExoPlayer.Builder(context, renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
@@ -466,17 +477,71 @@ fun VideoPlayerScreen(
     val latestTracker by rememberUpdatedState(watchTrackerRef)
     val latestSettings by rememberUpdatedState(settings)
     val latestPlaylist by rememberUpdatedState(playlist)
+    val latestIsServerRemux by rememberUpdatedState(isServerRemuxMode)
+
+    fun currentEffectivePosMs(): Long {
+        val raw = remuxBaseOffsetMs + exoPlayer.currentPosition.coerceAtLeast(0L)
+        return if (durationMs > 0L) raw.coerceAtMost(durationMs) else raw
+    }
+
+    fun buildNativeSubConfigs(): List<ExoMediaItem.SubtitleConfiguration> = nativeExternalSubs.map { s ->
+        val mime = when {
+            s.name.endsWith(".ass", true) || s.name.endsWith(".ssa", true) -> MimeTypes.TEXT_SSA
+            s.name.endsWith(".vtt", true) -> MimeTypes.TEXT_VTT
+            else -> MimeTypes.APPLICATION_SUBRIP
+        }
+        ExoMediaItem.SubtitleConfiguration.Builder(Uri.parse(vm.api.subtitleUrl(ep, s.id)))
+            .setMimeType(mime)
+            .setLanguage("zh")
+            .setLabel(s.name)
+            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+            .build()
+    }
+
+    fun loadRemuxAt(targetMs: Long, autoPlay: Boolean) {
+        val safeTarget = if (durationMs > 0L) targetMs.coerceIn(0L, (durationMs - 250L).coerceAtLeast(0L)) else targetMs.coerceAtLeast(0L)
+        isServerRemuxMode = true
+        remuxBaseOffsetMs = safeTarget
+        lastRequestedNativeSeekMs = -1L
+        positionMs = safeTarget
+        val remuxItem = ExoMediaItem.Builder()
+            .setMediaId(currentMedia.id)
+            .setUri(vm.api.remuxStreamUrl(ep, currentMedia.id, safeTarget))
+            .build()
+        exoPlayer.setMediaItem(remuxItem)
+        exoPlayer.playWhenReady = autoPlay
+        exoPlayer.prepare()
+    }
+
+    fun performSmartSeek(targetMs: Long, isLiveDragPreview: Boolean) {
+        val clamped = if (durationMs > 0L) targetMs.coerceIn(0L, durationMs) else targetMs.coerceAtLeast(0L)
+        if (isLiveDragPreview) {
+            // Never call seekTo mid-drag on unseekable containers (which would reset playback to 0:00!)
+            if (!isServerRemuxMode && exoPlayer.playbackState == Player.STATE_READY && exoPlayer.isCurrentMediaItemSeekable) {
+                exoPlayer.seekTo(clamped)
+            }
+            return
+        }
+
+        val keepPlaying = exoPlayer.playWhenReady || isPlaying
+        if (isServerRemuxMode || (exoPlayer.playbackState == Player.STATE_READY && !exoPlayer.isCurrentMediaItemSeekable && clamped > 600L)) {
+            loadRemuxAt(clamped, autoPlay = keepPlaying)
+        } else {
+            lastRequestedNativeSeekMs = clamped
+            exoPlayer.seekTo(clamped)
+        }
+    }
 
     fun switchEpisode(targetIdx: Int) {
         if (playlist.isEmpty()) return
         val clamped = targetIdx.coerceIn(0, playlist.size - 1)
         if (clamped == currentIndex) {
-            exoPlayer.seekTo(0L)
+            performSmartSeek(0L, isLiveDragPreview = false)
             exoPlayer.play()
             return
         }
         val tr = latestTracker
-        tr.onPaused(exoPlayer.currentPosition)
+        tr.onPaused(currentEffectivePosMs())
         playlist.getOrNull(currentIndex)?.let { prevItem ->
             vm.applyWatchProgressUpdate(prevItem, folderPath, tr.durationMs, tr.snapshot(), refreshHistoryNow = false)
         }
@@ -488,34 +553,36 @@ fun VideoPlayerScreen(
 
     var preparedMediaKey by remember { mutableStateOf("") }
 
+    // Synchronous fallback duration probe so newly visited FLV/TS/MKV/AVI/WMV files never stay at durationMs == 0!
+    LaunchedEffect(currentMedia.id, ep.baseUrl) {
+        if (durationMs <= 0L) {
+            vm.api.probeMedia(ep, currentMedia.id)?.let { (_, _, probedDur) ->
+                if (probedDur > 0L) {
+                    durationMs = probedDur
+                    watchTrackerRef.updateDuration(probedDur)
+                }
+            }
+        }
+    }
+
     LaunchedEffect(currentMedia.id, ep.baseUrl) {
         val sig = "${ep.baseUrl}::${currentMedia.id}"
         if (preparedMediaKey == sig && exoPlayer.mediaItemCount == 1) {
             return@LaunchedEffect
         }
         preparedMediaKey = sig
+        isServerRemuxMode = false
+        remuxBaseOffsetMs = 0L
 
-        val subs = nativeExternalSubs.map { s ->
-            val mime = when {
-                s.name.endsWith(".ass", true) || s.name.endsWith(".ssa", true) -> MimeTypes.TEXT_SSA
-                s.name.endsWith(".vtt", true) -> MimeTypes.TEXT_VTT
-                else -> MimeTypes.APPLICATION_SUBRIP
-            }
-            ExoMediaItem.SubtitleConfiguration.Builder(Uri.parse(vm.api.subtitleUrl(ep, s.id)))
-                .setMimeType(mime)
-                .setLanguage("zh")
-                .setLabel(s.name)
-                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                .build()
-        }
         val exoItem = ExoMediaItem.Builder()
             .setMediaId(currentMedia.id)
             .setUri(vm.api.streamUrl(ep, currentMedia.id))
-            .setSubtitleConfigurations(subs)
+            .setSubtitleConfigurations(buildNativeSubConfigs())
             .build()
 
         val resumePos = (vm.prefs.getLocalWatch(currentMedia.id) ?: currentMedia.watch)?.lastPosMs ?: 0L
         val safeStart = if (currentMedia.durationMs > 4000L && resumePos > currentMedia.durationMs - 2000L) 0L else resumePos
+        lastRequestedNativeSeekMs = if (safeStart >= 3500L) safeStart else -1L
         exoPlayer.setMediaItem(exoItem, safeStart)
         exoPlayer.playWhenReady = true
         exoPlayer.prepare()
@@ -562,7 +629,7 @@ fun VideoPlayerScreen(
         }
 
         if (st == null || (!st.complete && st.state != "running" && st.state != "queued" && st.engineInstalled)) {
-            val initFocus = (exoPlayer.currentPosition.takeIf { it > 0L }
+            val initFocus = (currentEffectivePosMs().takeIf { it > 0L }
                 ?: (vm.prefs.getLocalWatch(currentMedia.id) ?: currentMedia.watch)?.lastPosMs
                 ?: 0L).coerceAtLeast(0L)
             st = vm.api.requestAiSubtitle(ep, currentMedia.id, focusMs = initFocus, priority = "on_demand")
@@ -599,12 +666,12 @@ fun VideoPlayerScreen(
             return@LaunchedEffect
         }
         if (!isPlaying) {
-            liveAiCueText = SrtCueParser.findActiveCueText(aiSubCues, exoPlayer.currentPosition.coerceAtLeast(0L))
+            liveAiCueText = SrtCueParser.findActiveCueText(aiSubCues, currentEffectivePosMs())
             return@LaunchedEffect
         }
         val activeSpeed = if (isLongPressBoosting) settings.longPressSpeedBoost else normalSpeed
         while (isActive && isPlaying) {
-            val curPos = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val curPos = currentEffectivePosMs()
             val (cueTxt, sleepMs) = SrtCueParser.findCueAndNextDelayMs(aiSubCues, curPos, activeSpeed)
             if (liveAiCueText != cueTxt) {
                 liveAiCueText = cueTxt
@@ -615,10 +682,14 @@ fun VideoPlayerScreen(
 
     fun togglePlayOrReplay() {
         val ended = exoPlayer.playbackState == Player.STATE_ENDED ||
-            (durationMs > 1000L && exoPlayer.currentPosition >= durationMs - 120L && !exoPlayer.isPlaying)
+            (durationMs > 1000L && currentEffectivePosMs() >= durationMs - 120L && !exoPlayer.isPlaying)
         if (ended) {
-            exoPlayer.seekTo(0L)
-            exoPlayer.play()
+            if (isServerRemuxMode) {
+                loadRemuxAt(0L, autoPlay = true)
+            } else {
+                exoPlayer.seekTo(0L)
+                exoPlayer.play()
+            }
         } else if (exoPlayer.isPlaying) {
             exoPlayer.pause()
         } else {
@@ -632,14 +703,14 @@ fun VideoPlayerScreen(
                 isPlaying = playing
                 if (!playing) {
                     val tr = latestTracker
-                    tr.onPaused(exoPlayer.currentPosition)
+                    tr.onPaused(currentEffectivePosMs())
                     val snap = tr.snapshot()
                     liveWatchedIntervals = snap.intervals
                     latestPlaylist.getOrNull(latestIndex)?.let { m ->
                         vm.applyWatchProgressUpdate(m, folderPath, tr.durationMs, snap, refreshHistoryNow = true)
                     }
                     if (exoPlayer.playbackState == Player.STATE_ENDED ||
-                        (durationMs > 1000L && exoPlayer.currentPosition >= durationMs - 200L)
+                        (durationMs > 1000L && currentEffectivePosMs() >= durationMs - 200L)
                     ) {
                         showControls = true
                     }
@@ -647,34 +718,58 @@ fun VideoPlayerScreen(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (exoPlayer.duration > 0 && exoPlayer.duration != C.TIME_UNSET) {
+                if (!latestIsServerRemux && exoPlayer.duration > 0 && exoPlayer.duration != C.TIME_UNSET) {
                     durationMs = exoPlayer.duration
                     latestTracker.updateDuration(exoPlayer.duration)
                 }
                 exoPlayer.videoFormat?.frameRate?.takeIf { it > 1f && it <= 240f }?.let { videoFps = it }
+
+                if (playbackState == Player.STATE_READY && !latestIsServerRemux && lastRequestedNativeSeekMs >= 3500L) {
+                    val requested = lastRequestedNativeSeekMs
+                    lastRequestedNativeSeekMs = -1L
+                    val actualPos = exoPlayer.currentPosition
+                    if (actualPos < 450L) {
+                        // Native extractor reset seek back to 0:00 -> rescue transparently via server remux seek!
+                        loadRemuxAt(requested, autoPlay = exoPlayer.playWhenReady)
+                        return
+                    }
+                }
+
                 if (playbackState == Player.STATE_ENDED) {
                     when (latestSettings.playbackEndMode) {
                         PlaybackEndMode.PAUSE_AT_END -> {
-                            // Single MediaItem ended: TextureView holds exact final rendered frame with zero black screen
                             exoPlayer.playWhenReady = false
                             isPlaying = false
                             if (durationMs > 0L) positionMs = durationMs
                             showControls = true
                         }
                         PlaybackEndMode.REPEAT_ONE -> {
-                            exoPlayer.seekTo(0L)
-                            exoPlayer.play()
+                            if (latestIsServerRemux) {
+                                loadRemuxAt(0L, autoPlay = true)
+                            } else {
+                                exoPlayer.seekTo(0L)
+                                exoPlayer.play()
+                            }
                         }
                         PlaybackEndMode.AUTO_NEXT -> {
                             val list = latestPlaylist
                             if (list.size > 1) {
                                 switchEpisode((latestIndex + 1) % list.size)
                             } else {
-                                exoPlayer.seekTo(0L)
-                                exoPlayer.play()
+                                if (latestIsServerRemux) loadRemuxAt(0L, autoPlay = true) else {
+                                    exoPlayer.seekTo(0L)
+                                    exoPlayer.play()
+                                }
                             }
                         }
                     }
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                if (!latestIsServerRemux) {
+                    // Unsupported container/codec (e.g. WMV / RMVB / broken AVI / FLV) -> auto-rescue via FFmpeg remux stream!
+                    loadRemuxAt(positionMs.coerceAtLeast(0L), autoPlay = true)
                 }
             }
 
@@ -684,7 +779,7 @@ fun VideoPlayerScreen(
                 reason: Int
             ) {
                 if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex) {
-                    latestTracker.onDiscontinuityOrSeek(newPosition.positionMs)
+                    latestTracker.onDiscontinuityOrSeek(remuxBaseOffsetMs + newPosition.positionMs.coerceAtLeast(0L))
                 }
             }
 
@@ -697,7 +792,7 @@ fun VideoPlayerScreen(
 
         onDispose {
             val tr = latestTracker
-            tr.onPaused(exoPlayer.currentPosition)
+            tr.onPaused(currentEffectivePosMs())
             val snap = tr.snapshot()
             latestPlaylist.getOrNull(latestIndex)?.let { m ->
                 vm.applyWatchProgressUpdate(m, folderPath, tr.durationMs, snap, refreshHistoryNow = true)
@@ -712,13 +807,15 @@ fun VideoPlayerScreen(
     // - Zero Compose state writes when HUD controls are hidden so Samsung LTPO OLED stays in native video cadence!
     val hudVisibleForTime = showControls && !uiLocked
     val hasAbLoop = pointAMs != null && pointBMs != null
-    LaunchedEffect(exoPlayer, currentMedia.id, isPlaying, hudVisibleForTime, hasAbLoop) {
+    LaunchedEffect(exoPlayer, currentMedia.id, isPlaying, hudVisibleForTime, hasAbLoop, isServerRemuxMode, remuxBaseOffsetMs) {
         if (hudVisibleForTime && !isScrubbing) {
-            val initPos = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val initPos = currentEffectivePosMs()
             val initDur = exoPlayer.duration
-            if (initDur > 0 && initDur != C.TIME_UNSET) durationMs = initDur
-            positionMs = if (exoPlayer.playbackState == Player.STATE_ENDED && initDur > 0L) initDur else initPos
-            bufferedMs = exoPlayer.bufferedPosition.coerceAtLeast(0L)
+            if (!isServerRemuxMode && initDur > 0 && initDur != C.TIME_UNSET) durationMs = initDur
+            positionMs = if (exoPlayer.playbackState == Player.STATE_ENDED && durationMs > 0L) durationMs else initPos
+            bufferedMs = (remuxBaseOffsetMs + exoPlayer.bufferedPosition.coerceAtLeast(0L)).let {
+                if (durationMs > 0L) it.coerceAtMost(durationMs) else it
+            }
             liveWatchedIntervals = watchTrackerRef.snapshot().intervals
         }
         if (!isPlaying) return@LaunchedEffect
@@ -726,9 +823,9 @@ fun VideoPlayerScreen(
         var syncElapsedMs = 0L
         var sampleAccumMs = 0L
         while (isActive && isPlaying) {
-            val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val pos = currentEffectivePosMs()
             val dur = exoPlayer.duration
-            if (dur > 0 && dur != C.TIME_UNSET && durationMs != dur) {
+            if (!isServerRemuxMode && dur > 0 && dur != C.TIME_UNSET && durationMs != dur) {
                 durationMs = dur
                 watchTrackerRef.updateDuration(dur)
             }
@@ -738,13 +835,15 @@ fun VideoPlayerScreen(
 
             if (hudVisibleForTime && !isScrubbing) {
                 positionMs = pos
-                bufferedMs = exoPlayer.bufferedPosition.coerceAtLeast(0L)
+                bufferedMs = (remuxBaseOffsetMs + exoPlayer.bufferedPosition.coerceAtLeast(0L)).let {
+                    if (durationMs > 0L) it.coerceAtMost(durationMs) else it
+                }
             }
 
             val a = pointAMs
             val b = pointBMs
             if (a != null && b != null && b > a + 300L && pos >= b) {
-                exoPlayer.seekTo(a)
+                performSmartSeek(a, isLiveDragPreview = false)
                 watchTrackerRef.onDiscontinuityOrSeek(a)
             }
 
@@ -964,7 +1063,7 @@ fun VideoPlayerScreen(
                             }
 
                             var gestureMode = 0 // 0=tap/undecided, 1=horizSeek, 2=brightness, 3=volume, 4=twoFingerTransform, 5=longPressSpeed
-                            var seekStartBaseMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                            var seekStartBaseMs = currentEffectivePosMs()
                             var accumDx = 0f
                             var accumDy = 0f
                             var accumSeekDeltaMs = 0L
@@ -1077,7 +1176,7 @@ fun VideoPlayerScreen(
                                     currentStreak = 1
                                 }
                                 dragSeekStreak = currentStreak
-                                seekStartBaseMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                                seekStartBaseMs = currentEffectivePosMs()
                                 scrubTargetMs = seekStartBaseMs
                                 scrubPrecisionGear = 1.0f
                                 scrubAccelFactor = PlayerTimeAndSeekMath.computeUrgentSeekGain(currentStreak, 0f)
@@ -1155,7 +1254,7 @@ fun VideoPlayerScreen(
                                         scrubBarFractionY = frac
                                         if (abs(accumDx) >= seekCommitMinDragPx && now - lastLiveSeekWall >= 110L) {
                                             lastLiveSeekWall = now
-                                            exoPlayer.seekTo(target)
+                                            performSmartSeek(target, isLiveDragPreview = true)
                                         }
                                     }
                                     2 -> {
@@ -1224,9 +1323,11 @@ fun VideoPlayerScreen(
                                 if (committed) {
                                     lastDragSeekEndWallMs = System.currentTimeMillis()
                                     lastDragSeekDir = if (accumSeekDeltaMs >= 0L) 1 else -1
+                                    performSmartSeek(finalSeek, isLiveDragPreview = false)
                                     notifyAiSubtitleFocusIfRunning(finalSeek)
+                                } else if (!isServerRemuxMode && exoPlayer.isCurrentMediaItemSeekable) {
+                                    exoPlayer.seekTo(seekStartBaseMs)
                                 }
-                                exoPlayer.seekTo(finalSeek)
                                 positionMs = finalSeek
                                 isScrubbing = false
                                 scrubAccelFactor = 1.0f
@@ -1655,13 +1756,13 @@ fun VideoPlayerScreen(
                                         scrubTargetMs = nextMs
                                         scrubPrecisionGear = gear
                                         scrubBarFractionY = fracY
-                                        if (shouldLiveSeek) exoPlayer.seekTo(nextMs)
+                                        if (shouldLiveSeek) performSmartSeek(nextMs, isLiveDragPreview = true)
                                     },
                                     onScrubEnd = { finalMs, cancelled ->
                                         lastStageGestureReleaseWallMs = System.currentTimeMillis()
                                         exoPlayer.setSeekParameters(SeekParameters.EXACT)
                                         if (!cancelled) {
-                                            exoPlayer.seekTo(finalMs)
+                                            performSmartSeek(finalMs, isLiveDragPreview = false)
                                             positionMs = finalMs
                                             notifyAiSubtitleFocusIfRunning(finalMs)
                                         }
@@ -1734,9 +1835,9 @@ fun VideoPlayerScreen(
                                     compact = true,
                                     onClick = {
                                         when {
-                                            pointAMs == null -> pointAMs = exoPlayer.currentPosition
+                                            pointAMs == null -> pointAMs = currentEffectivePosMs()
                                             pointBMs == null -> {
-                                                val cur = exoPlayer.currentPosition
+                                                val cur = currentEffectivePosMs()
                                                 if (cur > pointAMs!! + 400L) pointBMs = cur else pointAMs = null
                                             }
                                             else -> {
@@ -1818,13 +1919,13 @@ fun VideoPlayerScreen(
                                             scrubTargetMs = nextMs
                                             scrubPrecisionGear = gear
                                             scrubBarFractionX = fracX
-                                            if (shouldLiveSeek) exoPlayer.seekTo(nextMs)
+                                            if (shouldLiveSeek) performSmartSeek(nextMs, isLiveDragPreview = true)
                                         },
                                         onScrubEnd = { finalMs, cancelled ->
                                             lastStageGestureReleaseWallMs = System.currentTimeMillis()
                                             exoPlayer.setSeekParameters(SeekParameters.EXACT)
                                             if (!cancelled) {
-                                                exoPlayer.seekTo(finalMs)
+                                                performSmartSeek(finalMs, isLiveDragPreview = false)
                                                 positionMs = finalMs
                                                 notifyAiSubtitleFocusIfRunning(finalMs)
                                             }
@@ -1870,7 +1971,7 @@ fun VideoPlayerScreen(
                                             modifier = Modifier
                                                 .size(42.dp)
                                                 .tactileGlassClickable {
-                                                    exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                                                    performSmartSeek((currentEffectivePosMs() - 10_000L).coerceAtLeast(0L), isLiveDragPreview = false)
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -1900,7 +2001,7 @@ fun VideoPlayerScreen(
                                             modifier = Modifier
                                                 .size(42.dp)
                                                 .tactileGlassClickable {
-                                                    exoPlayer.seekTo((exoPlayer.currentPosition + 10_000L).coerceAtMost(durationMs.coerceAtLeast(0L)))
+                                                    performSmartSeek((currentEffectivePosMs() + 10_000L).coerceAtMost(durationMs.coerceAtLeast(0L)), isLiveDragPreview = false)
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -1964,9 +2065,9 @@ fun VideoPlayerScreen(
                                             isScrolling = { ctrlScroll.isScrollInProgress },
                                             onClick = {
                                                 when {
-                                                    pointAMs == null -> pointAMs = exoPlayer.currentPosition
+                                                    pointAMs == null -> pointAMs = currentEffectivePosMs()
                                                     pointBMs == null -> {
-                                                        val cur = exoPlayer.currentPosition
+                                                        val cur = currentEffectivePosMs()
                                                         if (cur > pointAMs!! + 400L) pointBMs = cur else pointAMs = null
                                                     }
                                                     else -> {
@@ -2216,7 +2317,7 @@ fun VideoPlayerScreen(
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                     .build()
                 scope.launch {
-                    val curFocus = exoPlayer.currentPosition.coerceAtLeast(0L)
+                    val curFocus = currentEffectivePosMs()
                     vm.api.requestAiSubtitle(ep, currentMedia.id, curFocus, "on_demand", force = forceRegen)?.let {
                         aiSubStatus = it
                         if (forceRegen) aiSubLoadedRev = -1

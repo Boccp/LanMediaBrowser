@@ -23,7 +23,7 @@ namespace LanMediaServer.Storage
 
         public static readonly HashSet<string> VideoExts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            ".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".ts", ".mts", ".m2ts", ".flv", ".wmv", ".mpg", ".mpeg", ".3gp"
+            ".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".ts", ".mts", ".m2ts", ".flv", ".f4v", ".wmv", ".asf", ".mpg", ".mpeg", ".vob", ".rmvb", ".rm", ".ogv", ".ogm", ".divx", ".3gp"
         };
 
         public static readonly HashSet<string> ImageExts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

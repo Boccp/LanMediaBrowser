@@ -12,7 +12,7 @@ android {
         applicationId = "com.lanmediabrowser"
         minSdk = 26
         targetSdk = 35
-        versionCode = 260
+        versionCode = 270
         versionName = "1.0"
         vectorDrawables {
             useSupportLibrary = true
@@ -81,6 +81,7 @@ dependencies {
     // Media3 ExoPlayer hardware decoding + OkHttp persistent LAN Range transport + UI
     val media3Version = "1.5.1"
     implementation("androidx.media3:media3-exoplayer:$media3Version")
+    implementation("androidx.media3:media3-extractor:$media3Version")
     implementation("androidx.media3:media3-datasource-okhttp:$media3Version")
     implementation("androidx.media3:media3-ui:$media3Version")
     implementation("androidx.media3:media3-common:$media3Version")

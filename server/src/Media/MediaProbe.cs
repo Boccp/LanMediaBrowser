@@ -67,6 +67,108 @@ namespace LanMediaServer.Media
             }
         }
 
+        private static readonly ConcurrentDictionary<string, string> VideoCodecCache =
+            new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        public static MediaMeta GetOrProbeSync(FileInfo fi, bool isVideo)
+        {
+            MediaMeta fast = GetOrProbeFast(fi, isVideo);
+            if (!isVideo || (fast != null && fast.d > 0 && fast.w > 0))
+            {
+                return fast;
+            }
+
+            string key = fi.FullName + "|" + fi.Length + "|" + fi.LastWriteTimeUtc.Ticks;
+            MediaMeta probed = RunFfmpegHeaderProbeNow(fi.FullName, key);
+            if (probed != null && (probed.d > 0 || probed.w > 0))
+            {
+                Cache[key] = probed;
+                _dirty = true;
+                return probed;
+            }
+            return fast;
+        }
+
+        public static string GetVideoCodecFast(FileInfo fi)
+        {
+            string key = fi.FullName + "|" + fi.Length + "|" + fi.LastWriteTimeUtc.Ticks;
+            string codec;
+            if (VideoCodecCache.TryGetValue(key, out codec)) return codec;
+            RunFfmpegHeaderProbeNow(fi.FullName, key);
+            if (VideoCodecCache.TryGetValue(key, out codec)) return codec;
+            return "";
+        }
+
+        private static MediaMeta RunFfmpegHeaderProbeNow(string fullPath, string key)
+        {
+            try
+            {
+                string ffmpeg = AppConfig.ResolveFfmpegPath();
+                if (string.IsNullOrEmpty(ffmpeg)) return null;
+
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = ffmpeg;
+                psi.Arguments = "-hide_banner -i \"" + fullPath + "\"";
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.RedirectStandardError = true;
+                psi.StandardErrorEncoding = Encoding.UTF8;
+
+                using (Process p = Process.Start(psi))
+                {
+                    string err = p.StandardError.ReadToEnd();
+                    p.WaitForExit(3500);
+
+                    MediaMeta m = new MediaMeta();
+                    m.k = key;
+
+                    Match dm = Regex.Match(err, @"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)");
+                    if (dm.Success)
+                    {
+                        int hh = int.Parse(dm.Groups[1].Value);
+                        int mm = int.Parse(dm.Groups[2].Value);
+                        double ss = double.Parse(dm.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture);
+                        m.d = (long)((hh * 3600 + mm * 60 + ss) * 1000.0);
+                    }
+
+                    Match cm = Regex.Match(err, @"Video:\s*([a-zA-Z0-9_]+)");
+                    if (cm.Success)
+                    {
+                        VideoCodecCache[key] = cm.Groups[1].Value.ToLowerInvariant();
+                    }
+
+                    Match vm = Regex.Match(err, @"Video:.*?\s(\d{2,5})x(\d{2,5})(?:\s*\[SAR\s+(\d+):(\d+)\s+DAR\s+(\d+):(\d+)\])?");
+                    if (vm.Success)
+                    {
+                        int cw = int.Parse(vm.Groups[1].Value);
+                        int ch = int.Parse(vm.Groups[2].Value);
+                        if (vm.Groups[5].Success && vm.Groups[6].Success)
+                        {
+                            int darW = int.Parse(vm.Groups[5].Value);
+                            int darH = int.Parse(vm.Groups[6].Value);
+                            if (darW > 0 && darH > 0 && ch > 0)
+                            {
+                                cw = Math.Max(1, (int)Math.Round(ch * ((double)darW / darH)));
+                            }
+                        }
+                        if (Regex.IsMatch(err, @"rotation\s+of\s+-?(90|270)"))
+                        {
+                            int tmp = cw;
+                            cw = ch;
+                            ch = tmp;
+                        }
+                        m.w = cw;
+                        m.h = ch;
+                    }
+                    return m;
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         public static MediaMeta GetOrProbeFast(FileInfo fi, bool isVideo)
         {
             string key = fi.FullName + "|" + fi.Length + "|" + fi.LastWriteTimeUtc.Ticks;
