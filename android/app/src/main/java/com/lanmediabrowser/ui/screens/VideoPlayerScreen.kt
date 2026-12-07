@@ -16,6 +16,8 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -179,6 +181,7 @@ import com.lanmediabrowser.util.SrtCueParser
 import com.lanmediabrowser.util.SubtitleCue
 import com.lanmediabrowser.util.WatchIntervalTracker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -361,10 +364,19 @@ fun VideoPlayerScreen(
             showTrackSheet -> showTrackSheet = false
             showSpeedSheet -> showSpeedSheet = false
             uiLocked -> {
-                showLockedOrb = true
-                gestureHudIconType = 3
-                gestureHudText = "画面已锁定，点击右侧锁图标解锁"
-                hudClearTick++
+                if (isViewTransformed) {
+                    videoZoom = 1f
+                    videoPan = Offset.Zero
+                    videoRotationDeg = 0f
+                    gestureHudIconType = 3
+                    gestureHudText = "已复原画面视图"
+                    hudClearTick++
+                } else {
+                    showLockedOrb = true
+                    gestureHudIconType = 3
+                    gestureHudText = "面板已锁定，点击右侧锁图标恢复UI"
+                    hudClearTick++
+                }
             }
             isViewTransformed -> {
                 videoZoom = 1f
@@ -834,10 +846,22 @@ fun VideoPlayerScreen(
     val screenHeightPx = stageSize.height.coerceAtLeast(1).toFloat()
     val topSafeZonePx = with(density) { 74.dp.toPx() }
     val bottomSafeZonePx = with(density) { 132.dp.toPx() }
-    // Wide 58dp Side-Edge Deadzone (covers curved Samsung glass + case lip + One UI max Back sensitivity):
-    // Any swipe starting within 58dp of left/right screen edge NEVER triggers fast-forward, rewind, or ±10s!
+    // Four-edge OS system-gesture isolation (protects Android Edge-Back, Status-Bar pull-down & Bottom Home/Nav-Bar swipe-up!):
     val edgeGutterPx = minOf(with(density) { 58.dp.toPx() }, screenWidthPx * 0.16f)
+    val topSystemGutterPx = with(density) { 54.dp.toPx() }
+    val bottomSystemGutterPx = with(density) { 72.dp.toPx() }
     val seekCommitMinDragPx = with(density) { 30.dp.toPx() }
+    val verticalAdjustCommitPx = with(density) { 24.dp.toPx() }
+    val doubleTapRadiusPx = with(density) { 46.dp.toPx() }
+
+    val latestUiLocked by rememberUpdatedState(uiLocked)
+    val latestShowControls by rememberUpdatedState(showControls)
+    val latestShowLockedOrb by rememberUpdatedState(showLockedOrb)
+    val latestNormalSpeed by rememberUpdatedState(normalSpeed)
+    val latestLongPressBoost by rememberUpdatedState(settings.longPressSpeedBoost)
+    val latestQuickContextExpanded by rememberUpdatedState(quickContextExpanded)
+    val latestShowPlaybackModeMenu by rememberUpdatedState(showPlaybackModeMenu)
+    val latestDurationMs by rememberUpdatedState(durationMs)
 
     val videoLayer = rememberGraphicsLayer()
     val videoBackdrop = remember(videoLayer) { LiquidBackdropState(videoLayer) }
@@ -888,257 +912,328 @@ fun VideoPlayerScreen(
                 )
             }
 
-            // 2. Stage Gesture Layer (strictly isolated from 58dp Left/Right Android Edge-Back Gutter!)
-            if (!uiLocked) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(currentMedia.id, normalSpeed, settings.longPressSpeedBoost, screenWidthPx, edgeGutterPx) {
-                            detectTapGestures(
-                                onTap = { offset ->
-                                    if (offset.x < edgeGutterPx || offset.x > screenWidthPx - edgeGutterPx) return@detectTapGestures
-                                    if (quickContextExpanded || showPlaybackModeMenu) {
-                                        quickContextExpanded = false
-                                        showPlaybackModeMenu = false
-                                    } else {
-                                        showControls = !showControls
-                                    }
-                                },
-                                onDoubleTap = { offset ->
-                                    if (offset.x < edgeGutterPx || offset.x > screenWidthPx - edgeGutterPx) return@detectTapGestures
-                                    togglePlayOrReplay()
-                                }
-                            )
-                        }
-                        .pointerInput(currentMedia.id, normalSpeed, settings.longPressSpeedBoost, showControls, isPortrait, screenWidthPx, screenHeightPx, edgeGutterPx) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val startPos = down.position
+            // 2. Unified Stage Gesture & Tactile Tap Controller
+            // - Always active (even when uiLocked == true: lock only hides/locks UI panels, keeping seek, double-tap, 2-finger & volume/brightness gestures live!)
+            // - Strictly isolated from all 4 OS system gesture edges (left/right Edge-Back, top Status-Bar, bottom Home/Nav swipe-up) with rollback on OS cancel!
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(currentMedia.id, isPortrait, screenWidthPx, screenHeightPx) {
+                        var pendingSingleTapJob: Job? = null
+                        var lastTapUpWallMs = 0L
+                        var lastTapUpPos = Offset.Zero
 
-                                // Edge-Back Isolation: never hijack touches originating in the 58dp OS side-edge gutter!
-                                if (down.isConsumed || startPos.x < edgeGutterPx || startPos.x > screenWidthPx - edgeGutterPx) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val downWallMs = System.currentTimeMillis()
+                            val startPos = down.position
+
+                            // 4-Edge OS Gesture Isolation: never hijack system Edge-Back, Status-Bar pull-down, or Bottom Home/Nav swipe-up!
+                            if (down.isConsumed ||
+                                startPos.x < edgeGutterPx ||
+                                startPos.x > screenWidthPx - edgeGutterPx ||
+                                startPos.y < topSystemGutterPx ||
+                                startPos.y > screenHeightPx - bottomSystemGutterPx
+                            ) {
+                                return@awaitEachGesture
+                            }
+
+                            val lockedNow = latestUiLocked
+                            val controlsNow = latestShowControls
+                            // Avoid hijacking touches meant for visible HUD bars or the Lock Orb
+                            if (!lockedNow && controlsNow) {
+                                if (startPos.y < topSafeZonePx || (!isPortrait && startPos.y > screenHeightPx - bottomSafeZonePx)) {
                                     return@awaitEachGesture
                                 }
-
-                                if (showControls && (startPos.y < topSafeZonePx || (!isPortrait && startPos.y > screenHeightPx - bottomSafeZonePx))) {
+                                if (isPortrait && startPos.x > screenWidthPx - with(density) { 86.dp.toPx() }) {
                                     return@awaitEachGesture
                                 }
-                                if (showControls && isPortrait && startPos.x > screenWidthPx - with(density) { 86.dp.toPx() }) {
-                                    return@awaitEachGesture
-                                }
+                            }
+                            if ((controlsNow || (lockedNow && latestShowLockedOrb)) &&
+                                startPos.x > screenWidthPx - with(density) { 72.dp.toPx() } &&
+                                startPos.y < with(density) { 148.dp.toPx() }
+                            ) {
+                                return@awaitEachGesture
+                            }
 
-                                var gestureMode = 0 // 0=undecided, 1=horizSeek, 2=brightness, 3=volume, 4=twoFingerTransform, 5=longPressSpeed
-                                var seekStartBaseMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-                                var accumDx = 0f
-                                var accumSeekDeltaMs = 0L
-                                var activeDragDir = 0
-                                var currentStreak = 1
-                                var cancelledBySystem = false
+                            val isSecondTapCandidate = (downWallMs - lastTapUpWallMs) <= 215L &&
+                                hypot(startPos.x - lastTapUpPos.x, startPos.y - lastTapUpPos.y) <= doubleTapRadiusPx
+                            if (isSecondTapCandidate) {
+                                pendingSingleTapJob?.cancel()
+                                pendingSingleTapJob = null
+                            }
 
-                                val win = activity?.window
-                                var curBright = win?.attributes?.screenBrightness?.takeIf { it >= 0f } ?: 0.55f
-                                var curVolFloat = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxSystemVol.toFloat()
+                            var gestureMode = 0 // 0=tap/undecided, 1=horizSeek, 2=brightness, 3=volume, 4=twoFingerTransform, 5=longPressSpeed
+                            var seekStartBaseMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                            var accumDx = 0f
+                            var accumDy = 0f
+                            var accumSeekDeltaMs = 0L
+                            var activeDragDir = 0
+                            var currentStreak = 1
+                            var cancelledBySystem = false
+                            var upPos = startPos
+                            var maxDriftPx = 0f
+                            var modifiedBrightness = false
+                            var modifiedVolume = false
 
-                                val longPressResult = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                                    while (true) {
-                                        val ev = awaitPointerEvent(PointerEventPass.Main)
-                                        if (ev.changes.count { it.pressed } >= 2) {
-                                            gestureMode = 4
-                                            return@withTimeoutOrNull false
-                                        }
-                                        val ch = ev.changes.firstOrNull { it.id == down.id }
-                                        if (ch == null) {
-                                            cancelledBySystem = true
-                                            return@withTimeoutOrNull true
-                                        }
-                                        if (ch.isConsumed && !ch.pressed) {
-                                            cancelledBySystem = true
-                                            return@withTimeoutOrNull true
-                                        }
-                                        if (!ch.pressed) return@withTimeoutOrNull true
-                                        val dx = ch.position.x - startPos.x
-                                        val dy = ch.position.y - startPos.y
-                                        val slop = viewConfiguration.touchSlop * 1.35f
-                                        if (abs(dx) > slop || abs(dy) > slop) {
-                                            gestureMode = when {
-                                                abs(dx) >= abs(dy) * 1.55f -> 1
-                                                abs(dy) >= abs(dx) * 1.55f -> if (startPos.x < screenWidthPx * 0.5f) 2 else 3
-                                                else -> 0
-                                            }
-                                            if (gestureMode != 0) {
-                                                activeDragDir = if (dx >= 0f) 1 else -1
-                                                return@withTimeoutOrNull false
-                                            }
-                                        }
-                                    }
-                                    @Suppress("UNREACHABLE_CODE")
-                                    false
-                                }
+                            val win = activity?.window
+                            val initialWinBright = win?.attributes?.screenBrightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                            val startBrightBase = initialWinBright.takeIf { it >= 0f } ?: 0.55f
+                            val initialSysVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                            val startVolBase = initialSysVol.toFloat() / maxSystemVol.toFloat()
 
-                                if (longPressResult == true || cancelledBySystem) {
-                                    return@awaitEachGesture
-                                }
+                            val slop = viewConfiguration.touchSlop * 1.25f
 
-                                if (longPressResult == null && gestureMode == 0) {
-                                    gestureMode = 5
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    isLongPressBoosting = true
-                                    exoPlayer.playbackParameters = PlaybackParameters(settings.longPressSpeedBoost)
-                                }
-
-                                if (gestureMode == 1 && durationMs > 0L) {
-                                    val nowWall = System.currentTimeMillis()
-                                    if (nowWall - lastDragSeekEndWallMs <= 1850L && activeDragDir != 0 && activeDragDir == lastDragSeekDir) {
-                                        currentStreak = (dragSeekStreak + 1).coerceAtMost(6)
-                                    } else {
-                                        currentStreak = 1
-                                    }
-                                    dragSeekStreak = currentStreak
-                                    seekStartBaseMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-                                    scrubTargetMs = seekStartBaseMs
-                                    scrubPrecisionGear = 1.0f
-                                    scrubAccelFactor = PlayerTimeAndSeekMath.computeUrgentSeekGain(currentStreak, 0f)
-                                    isScrubbing = true
-                                    // Never pause or play automatically during drag seek!
-                                    exoPlayer.setSeekParameters(SeekParameters.CLOSEST_SYNC)
-                                }
-
-                                var lastLiveSeekWall = 0L
-                                var prevMoveWall = System.currentTimeMillis()
-                                var emaSpeedDpPerSec = 0f
-
+                            val preHoldResult = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                                 while (true) {
                                     val ev = awaitPointerEvent(PointerEventPass.Main)
-                                    val pressedCount = ev.changes.count { it.pressed }
-                                    if (pressedCount == 0) {
-                                        val finalCh = ev.changes.firstOrNull { it.id == down.id }
-                                        if (finalCh == null || (finalCh.isConsumed && !finalCh.changedToUp())) {
-                                            cancelledBySystem = true
-                                        }
-                                        break
-                                    }
-
-                                    if (pressedCount >= 2 || gestureMode == 4) {
-                                        if (gestureMode != 4 && isScrubbing) {
-                                            isScrubbing = false
-                                            scrubAccelFactor = 1.0f
-                                        }
+                                    if (ev.changes.count { it.pressed } >= 2) {
+                                        pendingSingleTapJob?.cancel()
+                                        pendingSingleTapJob = null
                                         gestureMode = 4
-                                        val z = ev.calculateZoom()
-                                        val pan = ev.calculatePan()
-                                        val rot = ev.calculateRotation()
-                                        videoZoom = (videoZoom * z).coerceIn(0.45f, 5.0f)
-                                        videoRotationDeg = PlayerTimeAndSeekMath.normalizeRotationDeg(videoRotationDeg + rot)
-                                        val maxPanX = screenWidthPx * (0.45f + (videoZoom - 1f).coerceAtLeast(0f) * 0.55f)
-                                        val maxPanY = screenHeightPx * (0.45f + (videoZoom - 1f).coerceAtLeast(0f) * 0.55f)
-                                        videoPan = Offset(
-                                            (videoPan.x + pan.x).coerceIn(-maxPanX, maxPanX),
-                                            (videoPan.y + pan.y).coerceIn(-maxPanY, maxPanY)
-                                        )
-                                        ev.changes.forEach { it.consume() }
-                                        continue
+                                        return@withTimeoutOrNull false
                                     }
-
                                     val ch = ev.changes.firstOrNull { it.id == down.id }
-                                    if (ch == null) {
+                                    if (ch == null || (ch.isConsumed && !ch.pressed)) {
                                         cancelledBySystem = true
-                                        break
+                                        return@withTimeoutOrNull true
                                     }
-                                    val delta = ch.positionChange()
-                                    val now = System.currentTimeMillis()
-                                    val dtMs = (now - prevMoveWall).coerceAtLeast(8L)
-                                    prevMoveWall = now
-                                    accumDx += delta.x
-
-                                    when (gestureMode) {
-                                        1 -> {
-                                            ch.consume()
-                                            val rawSpeedDpPerSec = (abs(delta.x) / density.density) / (dtMs / 1000f)
-                                            emaSpeedDpPerSec = if (emaSpeedDpPerSec <= 1f) {
-                                                rawSpeedDpPerSec
-                                            } else {
-                                                emaSpeedDpPerSec * 0.62f + rawSpeedDpPerSec * 0.38f
-                                            }
-                                            val gain = PlayerTimeAndSeekMath.computeUrgentSeekGain(currentStreak, emaSpeedDpPerSec)
-                                            scrubAccelFactor = gain
-                                            val baseSpanMs = minOf(durationMs.coerceAtLeast(10_000L), 120_000L)
-                                            val stepMs = ((delta.x / screenWidthPx) * baseSpanMs * gain).toLong()
-                                            accumSeekDeltaMs += stepMs
-                                            val target = (seekStartBaseMs + accumSeekDeltaMs)
-                                                .coerceIn(0L, durationMs.coerceAtLeast(1L))
-                                            scrubTargetMs = target
-                                            val frac = (target.toFloat() / durationMs.coerceAtLeast(1L).toFloat()).coerceIn(0.05f, 0.95f)
-                                            scrubBarFractionX = frac
-                                            scrubBarFractionY = frac
-                                            if (abs(accumDx) >= seekCommitMinDragPx && now - lastLiveSeekWall >= 110L) {
-                                                lastLiveSeekWall = now
-                                                exoPlayer.seekTo(target)
-                                            }
+                                    upPos = ch.position
+                                    val dx = ch.position.x - startPos.x
+                                    val dy = ch.position.y - startPos.y
+                                    maxDriftPx = maxOf(maxDriftPx, hypot(dx, dy))
+                                    if (!ch.pressed) {
+                                        ch.consume()
+                                        return@withTimeoutOrNull true
+                                    }
+                                    if (abs(dx) > slop || abs(dy) > slop) {
+                                        gestureMode = when {
+                                            abs(dx) >= abs(dy) * 1.45f -> 1
+                                            abs(dy) >= abs(dx) * 1.55f -> if (startPos.x < screenWidthPx * 0.5f) 2 else 3
+                                            else -> 0
                                         }
-                                        2 -> {
-                                            ch.consume()
-                                            curBright = (curBright - (delta.y / (screenHeightPx * 0.72f))).coerceIn(0.02f, 1.0f)
+                                        if (gestureMode != 0) {
+                                            pendingSingleTapJob?.cancel()
+                                            pendingSingleTapJob = null
+                                            activeDragDir = if (dx >= 0f) 1 else -1
+                                            return@withTimeoutOrNull false
+                                        }
+                                    }
+                                }
+                                @Suppress("UNREACHABLE_CODE")
+                                false
+                            }
+
+                            if (cancelledBySystem) {
+                                return@awaitEachGesture
+                            }
+
+                            // Clean finger release before long-press timeout -> Tap or Double-Tap!
+                            if (preHoldResult == true && gestureMode == 0 && maxDriftPx <= slop * 1.35f) {
+                                val upWallMs = System.currentTimeMillis()
+                                if (!latestUiLocked && (latestQuickContextExpanded || latestShowPlaybackModeMenu)) {
+                                    lastTapUpWallMs = 0L
+                                    quickContextExpanded = false
+                                    showPlaybackModeMenu = false
+                                    return@awaitEachGesture
+                                }
+                                if (isSecondTapCandidate) {
+                                    lastTapUpWallMs = 0L
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    togglePlayOrReplay()
+                                } else {
+                                    lastTapUpWallMs = upWallMs
+                                    lastTapUpPos = upPos
+                                    pendingSingleTapJob?.cancel()
+                                    pendingSingleTapJob = scope.launch {
+                                        delay(165L)
+                                        if (latestUiLocked) {
+                                            showLockedOrb = !latestShowLockedOrb
+                                        } else {
+                                            showControls = !latestShowControls
+                                        }
+                                    }
+                                }
+                                return@awaitEachGesture
+                            } else if (preHoldResult == true) {
+                                return@awaitEachGesture
+                            }
+
+                            if (preHoldResult == null && gestureMode == 0) {
+                                pendingSingleTapJob?.cancel()
+                                pendingSingleTapJob = null
+                                gestureMode = 5
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                isLongPressBoosting = true
+                                exoPlayer.playbackParameters = PlaybackParameters(latestLongPressBoost)
+                            }
+
+                            val curDurMs = latestDurationMs
+                            if (gestureMode == 1 && curDurMs > 0L) {
+                                val nowWall = System.currentTimeMillis()
+                                if (nowWall - lastDragSeekEndWallMs <= 1850L && activeDragDir != 0 && activeDragDir == lastDragSeekDir) {
+                                    currentStreak = (dragSeekStreak + 1).coerceAtMost(6)
+                                } else {
+                                    currentStreak = 1
+                                }
+                                dragSeekStreak = currentStreak
+                                seekStartBaseMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                                scrubTargetMs = seekStartBaseMs
+                                scrubPrecisionGear = 1.0f
+                                scrubAccelFactor = PlayerTimeAndSeekMath.computeUrgentSeekGain(currentStreak, 0f)
+                                isScrubbing = true
+                                exoPlayer.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                            }
+
+                            var lastLiveSeekWall = 0L
+                            var prevMoveWall = System.currentTimeMillis()
+                            var emaSpeedDpPerSec = 0f
+
+                            while (true) {
+                                val ev = awaitPointerEvent(PointerEventPass.Main)
+                                val pressedCount = ev.changes.count { it.pressed }
+                                if (pressedCount == 0) {
+                                    val finalCh = ev.changes.firstOrNull { it.id == down.id }
+                                    if (finalCh == null || (finalCh.isConsumed && !finalCh.changedToUp())) {
+                                        cancelledBySystem = true
+                                    }
+                                    break
+                                }
+
+                                if (pressedCount >= 2 || gestureMode == 4) {
+                                    if (gestureMode != 4 && isScrubbing) {
+                                        isScrubbing = false
+                                        scrubAccelFactor = 1.0f
+                                    }
+                                    gestureMode = 4
+                                    val z = ev.calculateZoom()
+                                    val pan = ev.calculatePan()
+                                    val rot = ev.calculateRotation()
+                                    videoZoom = (videoZoom * z).coerceIn(0.45f, 5.0f)
+                                    videoRotationDeg = PlayerTimeAndSeekMath.normalizeRotationDeg(videoRotationDeg + rot)
+                                    val maxPanX = screenWidthPx * (0.45f + (videoZoom - 1f).coerceAtLeast(0f) * 0.55f)
+                                    val maxPanY = screenHeightPx * (0.45f + (videoZoom - 1f).coerceAtLeast(0f) * 0.55f)
+                                    videoPan = Offset(
+                                        (videoPan.x + pan.x).coerceIn(-maxPanX, maxPanX),
+                                        (videoPan.y + pan.y).coerceIn(-maxPanY, maxPanY)
+                                    )
+                                    ev.changes.forEach { it.consume() }
+                                    continue
+                                }
+
+                                val ch = ev.changes.firstOrNull { it.id == down.id }
+                                if (ch == null || ch.isConsumed) {
+                                    cancelledBySystem = true
+                                    break
+                                }
+                                val delta = ch.positionChange()
+                                val now = System.currentTimeMillis()
+                                val dtMs = (now - prevMoveWall).coerceAtLeast(8L)
+                                prevMoveWall = now
+                                accumDx += delta.x
+                                accumDy = ch.position.y - startPos.y
+
+                                when (gestureMode) {
+                                    1 -> {
+                                        ch.consume()
+                                        val dMs = latestDurationMs.coerceAtLeast(1L)
+                                        val rawSpeedDpPerSec = (abs(delta.x) / density.density) / (dtMs / 1000f)
+                                        emaSpeedDpPerSec = if (emaSpeedDpPerSec <= 1f) {
+                                            rawSpeedDpPerSec
+                                        } else {
+                                            emaSpeedDpPerSec * 0.62f + rawSpeedDpPerSec * 0.38f
+                                        }
+                                        val gain = PlayerTimeAndSeekMath.computeUrgentSeekGain(currentStreak, emaSpeedDpPerSec)
+                                        scrubAccelFactor = gain
+                                        val baseSpanMs = minOf(dMs.coerceAtLeast(10_000L), 120_000L)
+                                        val stepMs = ((delta.x / screenWidthPx) * baseSpanMs * gain).toLong()
+                                        accumSeekDeltaMs += stepMs
+                                        val target = (seekStartBaseMs + accumSeekDeltaMs).coerceIn(0L, dMs)
+                                        scrubTargetMs = target
+                                        val frac = (target.toFloat() / dMs.toFloat()).coerceIn(0.05f, 0.95f)
+                                        scrubBarFractionX = frac
+                                        scrubBarFractionY = frac
+                                        if (abs(accumDx) >= seekCommitMinDragPx && now - lastLiveSeekWall >= 110L) {
+                                            lastLiveSeekWall = now
+                                            exoPlayer.seekTo(target)
+                                        }
+                                    }
+                                    2 -> {
+                                        ch.consume()
+                                        // Require deliberate >= 24dp vertical movement & >= 55ms duration before touching brightness
+                                        if (abs(accumDy) >= verticalAdjustCommitPx && (now - downWallMs) >= 55L) {
+                                            val effDy = accumDy - (if (accumDy > 0f) verticalAdjustCommitPx else -verticalAdjustCommitPx)
+                                            val curBright = (startBrightBase - (effDy / (screenHeightPx * 0.68f))).coerceIn(0.02f, 1.0f)
                                             win?.let { w ->
                                                 val lp = w.attributes
                                                 lp.screenBrightness = curBright
                                                 w.attributes = lp
                                             }
+                                            modifiedBrightness = true
                                             gestureHudIconType = 1
                                             gestureHudText = "亮度 ${(curBright * 100).roundToInt()}%"
                                             hudClearTick++
                                         }
-                                        3 -> {
-                                            ch.consume()
-                                            curVolFloat = (curVolFloat - (delta.y / (screenHeightPx * 0.72f))).coerceIn(0f, 1f)
+                                    }
+                                    3 -> {
+                                        ch.consume()
+                                        // Require deliberate >= 24dp vertical movement & >= 55ms duration before touching system volume
+                                        if (abs(accumDy) >= verticalAdjustCommitPx && (now - downWallMs) >= 55L) {
+                                            val effDy = accumDy - (if (accumDy > 0f) verticalAdjustCommitPx else -verticalAdjustCommitPx)
+                                            val curVolFloat = (startVolBase - (effDy / (screenHeightPx * 0.68f))).coerceIn(0f, 1f)
                                             val targetVol = (curVolFloat * maxSystemVol).roundToInt().coerceIn(0, maxSystemVol)
                                             audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+                                            modifiedVolume = true
                                             gestureHudIconType = 2
                                             gestureHudText = "音量 ${(curVolFloat * 100).roundToInt()}%"
                                             hudClearTick++
                                         }
-                                        5 -> ch.consume()
                                     }
-                                }
-
-                                lastStageGestureReleaseWallMs = System.currentTimeMillis()
-                                if (gestureMode == 4) {
-                                    videoRotationDeg = PlayerTimeAndSeekMath.snapRotationDegrees(videoRotationDeg)
-                                }
-                                if (isLongPressBoosting) {
-                                    isLongPressBoosting = false
-                                    exoPlayer.playbackParameters = PlaybackParameters(normalSpeed)
-                                }
-                                if (isScrubbing && gestureMode == 1) {
-                                    exoPlayer.setSeekParameters(SeekParameters.EXACT)
-                                    val committed = !cancelledBySystem && abs(accumDx) >= seekCommitMinDragPx
-                                    val finalSeek = if (committed) scrubTargetMs else seekStartBaseMs
-                                    if (committed) {
-                                        lastDragSeekEndWallMs = System.currentTimeMillis()
-                                        lastDragSeekDir = if (accumSeekDeltaMs >= 0L) 1 else -1
-                                        notifyAiSubtitleFocusIfRunning(finalSeek)
-                                    }
-                                    exoPlayer.seekTo(finalSeek)
-                                    positionMs = finalSeek
-                                    isScrubbing = false
-                                    scrubAccelFactor = 1.0f
+                                    5 -> ch.consume()
                                 }
                             }
-                        }
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(screenWidthPx, edgeGutterPx) {
-                            detectTapGestures(
-                                onTap = { offset ->
-                                    if (offset.x < edgeGutterPx || offset.x > screenWidthPx - edgeGutterPx) return@detectTapGestures
-                                    showLockedOrb = !showLockedOrb
+
+                            // Anti-pollution rollback: if Android SystemUI claimed the gesture (Home/Recents/Shade), restore initial volume & brightness!
+                            if (cancelledBySystem) {
+                                if (modifiedVolume) {
+                                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, initialSysVol, 0)
+                                    gestureHudText = null
                                 }
-                            )
+                                if (modifiedBrightness) {
+                                    win?.let { w ->
+                                        val lp = w.attributes
+                                        lp.screenBrightness = initialWinBright
+                                        w.attributes = lp
+                                    }
+                                    gestureHudText = null
+                                }
+                            }
+
+                            lastStageGestureReleaseWallMs = System.currentTimeMillis()
+                            if (gestureMode == 4) {
+                                videoRotationDeg = PlayerTimeAndSeekMath.snapRotationDegrees(videoRotationDeg)
+                            }
+                            if (isLongPressBoosting) {
+                                isLongPressBoosting = false
+                                exoPlayer.playbackParameters = PlaybackParameters(latestNormalSpeed)
+                            }
+                            if (isScrubbing && gestureMode == 1) {
+                                exoPlayer.setSeekParameters(SeekParameters.EXACT)
+                                val committed = !cancelledBySystem && abs(accumDx) >= seekCommitMinDragPx
+                                val finalSeek = if (committed) scrubTargetMs else seekStartBaseMs
+                                if (committed) {
+                                    lastDragSeekEndWallMs = System.currentTimeMillis()
+                                    lastDragSeekDir = if (accumSeekDeltaMs >= 0L) 1 else -1
+                                    notifyAiSubtitleFocusIfRunning(finalSeek)
+                                }
+                                exoPlayer.seekTo(finalSeek)
+                                positionMs = finalSeek
+                                isScrubbing = false
+                                scrubAccelFactor = 1.0f
+                            }
                         }
-                )
-            }
+                    }
+            )
 
             // 2.5 Live Zero-Latency / Progressive VideoCaptioner AI Subtitle Overlay
             val showLiveAiSub = shouldRunAiSub && !liveAiCueText.isNullOrBlank()
@@ -1233,8 +1328,8 @@ fun VideoPlayerScreen(
             // 4. Reset View Pill (strictly follows UI show/hide when zoom, pan, or rotation is modified!)
             AnimatedVisibility(
                 visible = isViewTransformed && showControls && !uiLocked,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(tween(140, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(115, easing = FastOutSlowInEasing)),
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .statusBarsPadding()
@@ -1349,8 +1444,8 @@ fun VideoPlayerScreen(
             // 7. Volume-Key-Proximity Lock Orb (upper-right edge; locks & collapses all other UI, itself toggle-hidable!)
             AnimatedVisibility(
                 visible = (uiLocked && showLockedOrb) || (!uiLocked && showControls),
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(tween(140, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(115, easing = FastOutSlowInEasing)),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
@@ -1389,8 +1484,8 @@ fun VideoPlayerScreen(
             // 8. Crystal-Clear Liquid Glass Adaptive Controls (Portrait Vertical Right Rail / Landscape Horizontal Deck)
             AnimatedVisibility(
                 visible = showControls && !uiLocked,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(tween(145, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(120, easing = FastOutSlowInEasing)),
                 modifier = Modifier.fillMaxSize()
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {

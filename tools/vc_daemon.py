@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Resident GPU Subtitle Worker powered by WEIFENG2333/VideoCaptioner + Faster-Whisper CUDA.
+Resident GPU Subtitle Worker powered by WEIFENG2333/VideoCaptioner + Faster-Whisper + NLLB-200 CUDA.
 - Strictly pins all caches, models, and outputs to C: LocalAppData (never touches media drives).
+- 100% Local Offline RTX GPU Transcription (large-v3-turbo) + 200-Language Neural Translation (NLLB-200-1.3B).
 - Zero temporary audio files on disk (streams 16kHz mono WAV via FFmpeg stdout pipe into memory).
 - Preemptive On-Demand Priority + Seek-Following 75s Windowed Pipeline.
+- Power saving: CPU amplitude gate skips silent windows; 75s idle VRAM unload; 180s process self-exit (GPU P8).
 - Privacy-sealed: disables all text/content logging; exposes only numeric/status metadata + SRT files.
 """
 
 import argparse
 import ctypes
 import gc
+import glob
 import io
 import json
 import logging
 import math
 import os
+import re
 import subprocess
-import sys
 import threading
 import time
 from collections import deque
@@ -49,7 +52,6 @@ def _bootstrap_environment() -> Path:
     os.environ["LOCALAPPDATA"] = str(appdata_dir)
     os.environ["APPDATA"] = str(appdata_dir)
 
-    # Clear SOCKS ALL_PROXY if HTTP_PROXY is available to avoid proxy protocol mismatches
     if os.environ.get("ALL_PROXY", "").lower().startswith("socks"):
         os.environ.pop("ALL_PROXY", None)
         os.environ.pop("all_proxy", None)
@@ -72,8 +74,11 @@ def _bootstrap_environment() -> Path:
 
 VC_ROOT = _bootstrap_environment()
 
+import ctranslate2  # noqa: E402
+import huggingface_hub  # noqa: E402
 import numpy as np  # noqa: E402
 from faster_whisper import WhisperModel  # noqa: E402
+from tokenizers import Tokenizer  # noqa: E402
 from videocaptioner.core.asr.asr_data import ASRData, ASRDataSeg  # noqa: E402
 from videocaptioner.core.entities import SubtitleLayoutEnum  # noqa: E402
 from videocaptioner.core.translate.factory import TranslatorFactory  # noqa: E402
@@ -84,6 +89,79 @@ IDLE_VRAM_UNLOAD_SEC = 75.0
 IDLE_PROCESS_EXIT_SEC = 180.0
 BATCH_THERMAL_PACE_SEC = 0.25
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+
+NLLB_REPO_ID = "JustFrederik/nllb-200-distilled-1.3B-ct2-int8"
+NLLB_TARGET_LANG = "zho_Hans"
+
+# Whisper ISO 639-1 -> NLLB-200 FLORES-200 language code map
+WHISPER_TO_NLLB_LANG = {
+    "en": "eng_Latn",
+    "ja": "jpn_Jpan",
+    "ko": "kor_Hang",
+    "ru": "rus_Cyrl",
+    "fr": "fra_Latn",
+    "de": "deu_Latn",
+    "es": "spa_Latn",
+    "it": "ita_Latn",
+    "pt": "por_Latn",
+    "nl": "nld_Latn",
+    "pl": "pol_Latn",
+    "tr": "tur_Latn",
+    "uk": "ukr_Cyrl",
+    "vi": "vie_Latn",
+    "th": "tha_Thai",
+    "id": "ind_Latn",
+    "ms": "zsm_Latn",
+    "tl": "tgl_Latn",
+    "ar": "arb_Arab",
+    "hi": "hin_Deva",
+    "cs": "ces_Latn",
+    "sv": "swe_Latn",
+    "da": "dan_Latn",
+    "fi": "fin_Latn",
+    "no": "nob_Latn",
+    "nn": "nno_Latn",
+    "hu": "hun_Latn",
+    "ro": "ron_Latn",
+    "bg": "bul_Cyrl",
+    "el": "ell_Grek",
+    "he": "heb_Hebr",
+    "fa": "pes_Arab",
+    "ur": "urd_Arab",
+    "bn": "ben_Beng",
+    "ta": "tam_Taml",
+    "te": "tel_Telu",
+    "yue": "yue_Hant",
+}
+
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?。！？])\s+")
+_KANA_RE = re.compile(r"[\u3040-\u30ff]")
+_HANGUL_RE = re.compile(r"[\uac00-\ud7af]")
+_CYRILLIC_RE = re.compile(r"[\u0400-\u04ff]")
+_HAN_RE = re.compile(r"[\u4e00-\u9fff]")
+_LATIN_RE = re.compile(r"[A-Za-z]")
+
+
+def _resolve_nllb_source_lang(detected_lang: str, sample_text: str) -> str | None:
+    """Returns NLLB FLORES-200 source code, or None if text is already Mandarin Chinese."""
+    if _KANA_RE.search(sample_text):
+        return "jpn_Jpan"
+    if _HANGUL_RE.search(sample_text):
+        return "kor_Hang"
+    if detected_lang == "zh":
+        # Verify it is not actually English/foreign speech mis-tagged on code-switched clips
+        han_cnt = len(_HAN_RE.findall(sample_text))
+        lat_cnt = len(_LATIN_RE.findall(sample_text))
+        if han_cnt >= 2 or lat_cnt < 6:
+            return None
+        return "eng_Latn"
+    if detected_lang in WHISPER_TO_NLLB_LANG:
+        return WHISPER_TO_NLLB_LANG[detected_lang]
+    if _CYRILLIC_RE.search(sample_text):
+        return "rus_Cyrl"
+    if _HAN_RE.search(sample_text) and not _LATIN_RE.search(sample_text):
+        return None
+    return "eng_Latn"
 
 
 def _is_pid_alive(pid: int) -> bool:
@@ -131,7 +209,7 @@ class SubtitleJob:
         self.detected_lang = ""
         self.rev = 0
         self.cue_count = 0
-        self.state = "queued"  # queued | running | ready | error
+        self.state = "queued"
         self.complete = False
         self.canceled = False
         self.error_code = ""
@@ -193,11 +271,11 @@ class VideoCaptionerEngine:
         self.batch_queue: deque[str] = deque()
 
         self._whisper: WhisperModel | None = None
+        self._nllb_translator: ctranslate2.Translator | None = None
+        self._nllb_tokenizer: Tokenizer | None = None
         self._device_used = "cuda"
         self._last_gpu_use = time.time()
         self._last_activity = time.time()
-        self._bing_translator = None
-        self._google_translator = None
         self._running = True
 
         self._worker_thread = threading.Thread(target=self._worker_loop, name="VC-GPU-Worker", daemon=True)
@@ -283,7 +361,6 @@ class VideoCaptionerEngine:
     def get_status(self, sub_key: str, out_dir: str) -> dict:
         out_path = Path(out_dir)
         with self.lock:
-            self._last_activity = time.time()
             job = self.jobs.get(sub_key)
             if job is not None:
                 return job.to_status_dict(self.active_on_demand_key == sub_key)
@@ -320,7 +397,7 @@ class VideoCaptionerEngine:
                         batch_pending += 1
             return {
                 "ok": True,
-                "gpuLoaded": self._whisper is not None,
+                "gpuLoaded": self._whisper is not None or self._nllb_translator is not None,
                 "device": self._device_used,
                 "activeOnDemandKey": self.active_on_demand_key or "",
                 "batchPending": batch_pending,
@@ -364,9 +441,52 @@ class VideoCaptionerEngine:
                     continue
         raise RuntimeError("whisper_init_failed")
 
+    def _ensure_nllb_translator(self) -> tuple[ctranslate2.Translator, Tokenizer]:
+        now = time.time()
+        self._last_gpu_use = now
+        self._last_activity = now
+        if self._nllb_translator is not None and self._nllb_tokenizer is not None:
+            return self._nllb_translator, self._nllb_tokenizer
+
+        models_root = VC_ROOT / "models"
+        snap_candidates = glob.glob(
+            str(models_root / "models--JustFrederik--nllb-200-distilled-1.3B-ct2-int8" / "snapshots" / "*")
+        )
+        nllb_dir = None
+        for cand in snap_candidates:
+            if os.path.isfile(os.path.join(cand, "model.bin")) and os.path.isfile(os.path.join(cand, "tokenizer.json")):
+                nllb_dir = cand
+                break
+
+        if nllb_dir is None:
+            if not os.environ.get("HTTP_PROXY"):
+                os.environ["HTTP_PROXY"] = "http://127.0.0.1:7897"
+                os.environ["HTTPS_PROXY"] = "http://127.0.0.1:7897"
+            nllb_dir = huggingface_hub.snapshot_download(NLLB_REPO_ID, cache_dir=str(models_root))
+
+        tok = Tokenizer.from_file(os.path.join(nllb_dir, "tokenizer.json"))
+        try:
+            tr = ctranslate2.Translator(
+                nllb_dir,
+                device="cuda",
+                compute_type="int8_float16",
+                intra_threads=2,
+                inter_threads=1,
+            )
+        except Exception:
+            tr = ctranslate2.Translator(
+                nllb_dir,
+                device="cpu",
+                compute_type="int8",
+                intra_threads=2,
+                inter_threads=1,
+            )
+        self._nllb_translator = tr
+        self._nllb_tokenizer = tok
+        return tr, tok
+
     @staticmethod
     def _has_audible_speech_energy(wav_bytes: bytes) -> bool:
-        # Fast 0.08ms CPU amplitude gate: skip waking RTX GPU on silent/near-silent 75s windows
         if len(wav_bytes) <= 512:
             return False
         try:
@@ -390,8 +510,6 @@ class VideoCaptionerEngine:
                 creationflags=CREATE_NO_WINDOW,
             )
             stderr_txt = proc.stderr.decode("utf-8", errors="ignore")
-            import re
-
             m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", stderr_txt)
             if m:
                 h = int(m.group(1))
@@ -433,79 +551,92 @@ class VideoCaptionerEngine:
     def _translate_asr_to_zh(self, window_asr: ASRData, detected_lang: str) -> ASRData:
         if not window_asr.segments:
             return window_asr
-        # Skip network translation if audio is already Mandarin/Chinese
-        if detected_lang in ("zh",):
+
+        combined_sample = " ".join(s.text for s in window_asr.segments[:8])
+        src_nllb = _resolve_nllb_source_lang(detected_lang, combined_sample)
+        if src_nllb is None:
             for seg in window_asr.segments:
                 seg.translated_text = seg.text
             return window_asr
 
+        # 1. Optional Custom LLM Translator from VideoCaptioner if configured in vc_config.json
         cfg_file = VC_ROOT / "vc_config.json"
-        custom_cfg = {}
         if cfg_file.is_file():
             try:
                 custom_cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
-            except Exception:
-                custom_cfg = {}
-
-        # 1. Optional Custom LLM Translator from VideoCaptioner
-        if custom_cfg.get("llm_api_key") and custom_cfg.get("llm_base_url") and custom_cfg.get("llm_model"):
-            try:
-                os.environ["OPENAI_API_KEY"] = str(custom_cfg["llm_api_key"])
-                os.environ["OPENAI_BASE_URL"] = str(custom_cfg["llm_base_url"])
-                llm_tr = TranslatorFactory.create_translator(
-                    translator_type=TranslatorType.OPENAI,
-                    thread_num=3,
-                    batch_num=12,
-                    target_language=TargetLanguage.SIMPLIFIED_CHINESE,
-                    model=str(custom_cfg["llm_model"]),
-                )
-                res = llm_tr.translate_subtitle(window_asr)
-                if all(s.translated_text.strip() for s in res.segments):
-                    return res
+                if custom_cfg.get("llm_api_key") and custom_cfg.get("llm_base_url") and custom_cfg.get("llm_model"):
+                    os.environ["OPENAI_API_KEY"] = str(custom_cfg["llm_api_key"])
+                    os.environ["OPENAI_BASE_URL"] = str(custom_cfg["llm_base_url"])
+                    llm_tr = TranslatorFactory.create_translator(
+                        translator_type=TranslatorType.OPENAI,
+                        thread_num=3,
+                        batch_num=12,
+                        target_language=TargetLanguage.SIMPLIFIED_CHINESE,
+                        model=str(custom_cfg["llm_model"]),
+                    )
+                    res = llm_tr.translate_subtitle(window_asr)
+                    if all(s.translated_text.strip() for s in res.segments):
+                        return res
             except Exception:
                 pass
 
-        # 2. Primary Fast Neural Translator: VideoCaptioner BingTranslator
-        try:
-            if self._bing_translator is None:
-                self._bing_translator = TranslatorFactory.create_translator(
-                    translator_type=TranslatorType.BING,
-                    thread_num=4,
-                    batch_num=15,
-                    target_language=TargetLanguage.SIMPLIFIED_CHINESE,
-                )
-            res = self._bing_translator.translate_subtitle(window_asr)
-            if all(s.translated_text.strip() for s in res.segments):
-                return res
-        except Exception:
-            self._bing_translator = None
+        # 2. Primary 100% Local Offline RTX GPU Neural Translation (CTranslate2 NLLB-200-1.3B)
+        tr, tok = self._ensure_nllb_translator()
+        flat_tokens: list[list[str]] = []
+        seg_slice_spans: list[tuple[int, int]] = []
 
-        # 3. Automatic Fallback: VideoCaptioner GoogleTranslator (supports local HTTP proxy)
-        try:
-            if not os.environ.get("HTTP_PROXY"):
-                os.environ["HTTP_PROXY"] = "http://127.0.0.1:7897"
-                os.environ["HTTPS_PROXY"] = "http://127.0.0.1:7897"
-            if self._google_translator is None:
-                self._google_translator = TranslatorFactory.create_translator(
-                    translator_type=TranslatorType.GOOGLE,
-                    thread_num=4,
-                    batch_num=15,
-                    target_language=TargetLanguage.SIMPLIFIED_CHINESE,
-                )
-            res = self._google_translator.translate_subtitle(window_asr)
-            for seg in res.segments:
-                if not seg.translated_text.strip():
-                    seg.translated_text = seg.text
-            return res
-        except Exception:
-            self._google_translator = None
-            for seg in window_asr.segments:
-                if not seg.translated_text.strip():
-                    seg.translated_text = seg.text
-            return window_asr
+        strip_special = {"<s>", "</s>", "<unk>", "<pad>", src_nllb, NLLB_TARGET_LANG, "eng_Latn"}
+
+        for seg in window_asr.segments:
+            raw_txt = seg.text.strip()
+            # Per-segment script check for multi-language videos (e.g. English + Japanese mixed)
+            seg_src = _resolve_nllb_source_lang(detected_lang, raw_txt)
+            if seg_src is None:
+                seg_slice_spans.append((-1, -1))
+                continue
+
+            sub_sentences = [p.strip() for p in _SENTENCE_SPLIT_RE.split(raw_txt) if p and p.strip()]
+            if not sub_sentences:
+                sub_sentences = [raw_txt]
+
+            start_idx = len(flat_tokens)
+            for sub_s in sub_sentences:
+                enc = tok.encode(sub_s)
+                core_toks = [t for t in enc.tokens if t not in strip_special]
+                if not core_toks:
+                    continue
+                # Official CTranslate2 NLLB-200 source sequence: [src_lang_code] + content_tokens + ['</s>']
+                flat_tokens.append([seg_src] + core_toks + ["</s>"])
+            end_idx = len(flat_tokens)
+            seg_slice_spans.append((start_idx, end_idx))
+
+        translated_clauses: list[str] = []
+        if flat_tokens:
+            results = tr.translate_batch(
+                flat_tokens,
+                target_prefix=[[NLLB_TARGET_LANG]] * len(flat_tokens),
+                beam_size=3,
+                max_batch_size=32,
+                max_decoding_length=220,
+            )
+            for r in results:
+                hyp = r.hypotheses[0] if r.hypotheses else []
+                clean_toks = [t for t in hyp if t not in (NLLB_TARGET_LANG, "</s>", "<s>", "<unk>", "<pad>")]
+                ids = [tok.token_to_id(t) for t in clean_toks]
+                valid_ids = [i for i in ids if i is not None]
+                zh_clause = tok.decode(valid_ids, skip_special_tokens=True).strip() if valid_ids else ""
+                translated_clauses.append(zh_clause)
+
+        for seg, (s_i, e_i) in zip(window_asr.segments, seg_slice_spans):
+            if s_i < 0 or e_i <= s_i:
+                seg.translated_text = seg.text.strip()
+            else:
+                joined_zh = " ".join(c for c in translated_clauses[s_i:e_i] if c).strip()
+                seg.translated_text = joined_zh if joined_zh else seg.text.strip()
+
+        return window_asr
 
     def _pick_next_task(self) -> tuple[SubtitleJob | None, int | None, bool]:
-        # Tier 0: Active On-Demand video ALWAYS preempts batch folder pre-cache!
         if self.active_on_demand_key:
             od_job = self.jobs.get(self.active_on_demand_key)
             if od_job and not od_job.canceled and not od_job.complete and od_job.state != "error":
@@ -513,7 +644,6 @@ class VideoCaptionerEngine:
                 if win_idx is not None:
                     return od_job, win_idx, True
 
-        # Tier 1: Background Folder Batch Queue
         while self.batch_queue:
             b_key = self.batch_queue[0]
             b_job = self.jobs.get(b_key)
@@ -534,11 +664,14 @@ class VideoCaptionerEngine:
                 job, win_idx, is_od = self._pick_next_task()
                 if job is None or win_idx is None:
                     idle_sec = time.time() - self._last_activity
-                    if self._whisper is not None and (time.time() - self._last_gpu_use) > IDLE_VRAM_UNLOAD_SEC:
+                    if (self._whisper is not None or self._nllb_translator is not None) and (
+                        time.time() - self._last_gpu_use
+                    ) > IDLE_VRAM_UNLOAD_SEC:
                         self._whisper = None
+                        self._nllb_translator = None
+                        self._nllb_tokenizer = None
                         gc.collect()
                     if idle_sec > IDLE_PROCESS_EXIT_SEC:
-                        # Self-exit after 3 min idle so NVIDIA driver drops GPU to P8 (~6W) & frees 100% RAM
                         os._exit(0)
                     self.wakeup.wait(timeout=5.0)
                     continue
@@ -620,13 +753,11 @@ class VideoCaptionerEngine:
                     cur_dur = job.duration_ms
                     cur_lang = job.detected_lang
 
-                # Build all 3 SRT layouts via VideoCaptioner ASRData & atomically flush to C: SSD
                 full_asr = ASRData(merged_segs)
                 zh_srt_text = full_asr.to_srt(layout=SubtitleLayoutEnum.ONLY_TRANSLATE)
                 bi_srt_text = full_asr.to_srt(layout=SubtitleLayoutEnum.TRANSLATE_ON_TOP)
                 orig_srt_text = full_asr.to_srt(layout=SubtitleLayoutEnum.ONLY_ORIGINAL)
 
-                # Ensure non-empty valid file even on silent videos so caching completes cleanly
                 _atomic_write_utf8(out_dir / f"{sub_key}.zh.srt", zh_srt_text)
                 _atomic_write_utf8(out_dir / f"{sub_key}.bi.srt", bi_srt_text)
                 _atomic_write_utf8(out_dir / f"{sub_key}.orig.srt", orig_srt_text)
@@ -651,11 +782,10 @@ class VideoCaptionerEngine:
                     if is_done_now:
                         job.complete = True
                         job.state = "ready"
-                        job.segments_by_window.clear()  # Free RAM once flushed to disk
+                        job.segments_by_window.clear()
                         if self.active_on_demand_key == sub_key:
                             self.active_on_demand_key = None
 
-                # Gentle thermal & acoustic pacing during background folder batch pre-cache
                 if not is_od:
                     time.sleep(BATCH_THERMAL_PACE_SEC)
 
@@ -670,7 +800,6 @@ ENGINE: VideoCaptionerEngine | None = None
 
 class DaemonHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:
-        # Suppress all HTTP access logs for privacy & zero console noise
         return
 
     def _send_json(self, code: int, obj: dict) -> None:

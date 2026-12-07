@@ -104,7 +104,7 @@ namespace LanMediaServer.SelfTest
 
                         // Test Ping + AI Subtitle Engine C: SSD availability
                         string pingJson = HttpGetString(baseUrl + "/api/ping");
-                        Assert(pingJson.Contains("\"ok\":true") && pingJson.Contains("\"1.0\"") && pingJson.Contains("\"versionCode\":250"), "/api/ping V1.0 + versionCode 250 ok");
+                        Assert(pingJson.Contains("\"ok\":true") && pingJson.Contains("\"1.0\"") && pingJson.Contains("\"versionCode\":260"), "/api/ping V1.0 + versionCode 260 ok");
                         string aiHealthJson = HttpGetString(baseUrl + "/api/ai-subtitle/status");
                         Assert(aiHealthJson.Contains("\"ok\":true") && aiHealthJson.Contains("\"engineInstalled\":true"), "/api/ai-subtitle/status VideoCaptioner C: engine detected");
 
